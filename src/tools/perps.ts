@@ -89,7 +89,7 @@ export function registerPerpTools(server: McpServer) {
         const rows = r.body.rows as any[];
         const lines = rows.length === 0
           ? [`No open Jupiter Perps positions for ${walletAddress}.`]
-          : [`${r.body.alerts} of ${r.body.count} positions need attention.`, ...rows.map((x) => `- ${x.alert ? "ALERT" : "ok"} ${x.position.asset} ${x.position.side} ${x.position.leverage.toFixed(1)}x ${usd(x.position.sizeUsd)}: ${pct(x.distanceToLiqPct)} to liquidation, ${pct(x.distanceAfter72hPct)} after 72h borrow, today's swing ${pct(x.range24hPct)}${x.safeTopUpUsdc > 0 ? `, top up ${usd(x.safeTopUpUsdc)}` : ""}.`)];
+          : [`${r.body.alerts} of ${r.body.count} positions need attention.`, ...rows.map((x) => `- ${x.alert ? "ALERT" : "ok"} ${x.position.asset} ${x.position.side} ${x.position.leverage.toFixed(1)}x ${usd(x.position.sizeUsd)}: ${pct(x.distanceToLiqPct)} to liquidation, ${pct(x.distanceAfter72hPct)} after 72h borrow, today's swing ${pct(x.range24hPct)}${x.safeTopUpUsdc > 0 ? `, top up ${usd(x.safeTopUpUsdc)}` : ""}${x.stopLossFirst ? `, stop-loss at ${usd(x.position.stopLossPrice)} fires before liquidation` : ""}.`)];
         if (watch?.checkUrl) lines.push("", `Watch armed. Poll ${watch.checkUrl} for ALERT / OK.`);
         return okResult(lines.join("\n"), { ...r.body, watch });
       } catch (e) { return errorResult(`Couldn't scan the wallet: ${messageOf(e)}`); }

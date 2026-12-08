@@ -101,8 +101,8 @@ test("perp-audit refuses bad input before the paywall, so nobody pays for a requ
 
 test("wallet scan reads Jupiter positions and flags the one near liquidation", async () => {
   state.positions = [
-    { marketMint: MINTS.SOL, side: "long", sizeUsd: "12500", collateralUsd: "500", entryPrice: "140", liquidationPrice: "135" },
-    { marketMint: MINTS.SOL, side: "long", sizeUsd: "1000", collateralUsd: "500", entryPrice: "140", liquidationPrice: "70" },
+    { marketMint: MINTS.SOL, side: "long", size: "12500.00", sizeUsdDelta: "12500000000", collateral: "500.00", collateralUsd: "500000000", leverage: "25.00", entryPrice: "140", liquidationPrice: "135" },
+    { marketMint: MINTS.SOL, side: "long", size: "1000.00", sizeUsdDelta: "1000000000", collateral: "500.00", collateralUsd: "500000000", leverage: "2.00", entryPrice: "140", liquidationPrice: "70" },
     { side: "long" },
   ];
   const { status, body } = await get("/api/perp-wallet/9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM");
@@ -111,6 +111,7 @@ test("wallet scan reads Jupiter positions and flags the one near liquidation", a
   assert.equal(body.alerts, 1);
   assert.equal(body.rows[0].alert, true);
   assert.equal(body.rows[1].alert, false);
+  assert.equal(body.rows[0].position.sizeUsd, 12500);
   assert.equal((await get("/api/perp-wallet/not-a-wallet")).status, 400);
 });
 

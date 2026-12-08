@@ -100,7 +100,7 @@ export async function run(cmd: Command, out: (s: string) => void = console.log):
     const status = s.alerts > 0 ? "ALERT" : "OK";
     out(cmd.json ? JSON.stringify({ status, ...s }, null, 2)
       : s.count === 0 ? `OK: no open Jupiter Perps positions for ${cmd.wallet}`
-      : [`${status}: ${s.alerts} of ${s.count} positions need attention`, ...s.rows.map((r) => `  ${r.alert ? "ALERT" : "ok   "} ${r.position.asset} ${r.position.side} ${r.position.leverage.toFixed(1)}x ${usd(r.position.sizeUsd)}: ${pct(r.distanceToLiqPct)} to liquidation, ${pct(r.distanceAfter72hPct)} after 72h, swing ${pct(r.range24hPct)}`)].join("\n"));
+      : [`${status}: ${s.alerts} of ${s.count} positions need attention`, ...s.rows.map((r) => `  ${r.alert ? "ALERT" : "ok   "} ${r.position.asset} ${r.position.side} ${r.position.leverage.toFixed(1)}x ${usd(r.position.sizeUsd)}: ${pct(r.distanceToLiqPct)} to liquidation, ${pct(r.distanceAfter72hPct)} after 72h, swing ${pct(r.range24hPct)}${r.stopLossFirst ? `, stop-loss $${r.position.stopLossPrice} fires first` : ""}`)].join("\n"));
     return exitCodeFor(status);
   }
   const { runPerpCheck } = await import("./lib/perpCheck.ts");

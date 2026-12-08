@@ -525,7 +525,7 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
 <section id="proof" class="p5">
   <h2>Log</h2>
   <div class="stats">
-    <div><b class="num">122</b><span>tests</span></div>
+    <div><b class="num">127</b><span>tests</span></div>
     <div><b class="num" id="paid-count">0</b><span>paid scans</span></div>
     <div><b class="num" id="wallet-count">0</b><span>different wallets</span></div>
     <div><b class="num">0</b><span>keys held</span></div>
@@ -922,7 +922,7 @@ async function runWallet(addr) {
       ? "<p>No open Jupiter Perps positions for <code>" + esc(addr.slice(0, 4) + "…" + addr.slice(-4)) + "</code></p><p class=\\"next\\">Try a trade instead, like SOL 25x long $500</p>"
       : '<p class="tag-l">' + d.count + " open Jupiter Perps position" + (d.count === 1 ? "" : "s") + "</p>" +
         '<p class="verdict ' + (d.alerts ? "TRAP" : "ALLOW") + '">' + (d.alerts ? d.alerts + " need attention." : "All clear of today's swing.") + "</p>" +
-        '<div class="facts">' + d.rows.map((r) => fact(r.position.asset + " " + r.position.side + " " + r.position.leverage.toFixed(1) + "x", pct(r.distanceToLiqPct) + " to liq", (r.alert ? '<span class="bad-l">ALERT</span> ' : "") + "72h " + pct(r.distanceAfter72hPct) + ", swing " + pct(r.range24hPct) + (r.safeTopUpUsdc > 0 ? ", top up $" + Math.ceil(r.safeTopUpUsdc) : ""))).join("") + "</div>" +
+        '<div class="facts">' + d.rows.map((r) => fact(r.position.asset + " " + r.position.side + " " + r.position.leverage.toFixed(1) + "x", pct(r.distanceToLiqPct) + " to liq", (r.alert ? '<span class="bad-l">ALERT</span> ' : "") + "72h " + pct(r.distanceAfter72hPct) + ", swing " + pct(r.range24hPct) + (r.safeTopUpUsdc > 0 ? ", top up $" + Math.ceil(r.safeTopUpUsdc) : "") + (r.stopLossFirst ? ", stop-loss at $" + esc(r.position.stopLossPrice) + " fires first" : ""))).join("") + "</div>" +
         '<p class="meta">Checked ' + new Date(d.checkedAt).toLocaleTimeString() + " against live Jupiter Perps</p>";
   } catch (err) { showError({ error: err.message }, wait); }
   log.scrollTop = log.scrollHeight;

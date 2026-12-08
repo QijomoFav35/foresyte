@@ -54,6 +54,9 @@ export type WalletPosition = {
   leverage: number;
   entryPrice: number;
   liquidationPrice: number | null;
+  markPrice: number | null;
+  stopLossPrice: number | null;
+  borrowFeesUsd: number | null;
   raw: Record<string, unknown>;
 };
 
@@ -67,12 +70,19 @@ export function normalizeWalletPosition(p: any): WalletPosition | null {
   const asset = ASSET_BY_MINT[mint] ?? String(p?.asset ?? p?.symbol ?? p?.marketSymbol ?? "").toUpperCase().replace(/-.*$/, "");
   const sideRaw = String(p?.side ?? "").toLowerCase();
   const side: Side | null = sideRaw.includes("short") ? "SHORT" : sideRaw.includes("long") ? "LONG" : null;
-  const sizeUsd = pick(p, ["sizeUsd", "sizeUsdDelta", "size", "positionSize"]);
-  const collateralUsd = pick(p, ["collateralUsd", "collateral", "collateralUsdDelta"]);
+  // Jupiter sends each amount twice: a decimal string ("size": "144591.66") and a 6-decimal integer
+  // ("sizeUsdDelta": "144591663325"). Prefer the decimal; fall back to the integer divided by 1e6.
+  const human = (dec: string[], micro: string[]) => { const d = pick(p, dec); if (d > 0) return d; const m = pick(p, micro); return m > 0 ? m / 1e6 : NaN; };
+  const sizeUsd = human(["size", "sizeUsdFormatted"], ["sizeUsdDelta", "sizeUsd"]);
+  const collateralUsd = human(["collateral"], ["collateralUsd", "collateralUsdDelta"]);
   const entryPrice = pick(p, ["entryPrice", "price", "averagePrice"]);
   if (!side || !["SOL", "BTC", "ETH"].includes(asset) || !(sizeUsd > 0) || !(collateralUsd > 0)) return null;
   const lev = pick(p, ["leverage"]);
   const liq = pick(p, ["liquidationPrice", "liqPrice"]);
+  const mark = pick(p, ["markPrice"]);
+  const sl = (Array.isArray(p?.tpslRequests) ? p.tpslRequests : []).find((r: any) => String(r?.requestType).toLowerCase() === "sl");
+  const slPrice = sl ? (num(sl.triggerPriceUsd) > 0 ? num(sl.triggerPriceUsd) : num(sl.triggerPrice) / 1e6) : NaN;
+  const borrow = pick(p, ["borrowFeesUsd"]);
   return {
     asset,
     side,
@@ -81,6 +91,9 @@ export function normalizeWalletPosition(p: any): WalletPosition | null {
     leverage: lev > 0 ? lev : sizeUsd / collateralUsd,
     entryPrice: entryPrice > 0 ? entryPrice : NaN,
     liquidationPrice: liq > 0 ? liq : null,
+    markPrice: mark > 0 ? mark : null,
+    stopLossPrice: slPrice > 0 ? slPrice : null,
+    borrowFeesUsd: borrow >= 0 ? borrow : null,
     raw: p,
   };
 }

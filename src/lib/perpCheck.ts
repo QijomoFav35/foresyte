@@ -4,7 +4,7 @@
 import { Deadline } from "./http.ts";
 import { fetchJupiterMarket, fetchJupiterWalletPositions, type WalletPosition } from "./jupiterPerps.ts";
 import { fetchOracle, type OracleReading } from "./oracle.ts";
-import { assessPerpWickRisk, formatStrikeMarketName, type PerpAssessment, type Side, type Verdict } from "./perpRisk.ts";
+import { assessPerpWickRisk, formatStrikeMarketName, SWING_MULTIPLE, type PerpAssessment, type Side, type Verdict } from "./perpRisk.ts";
 import { findCrossMarketHedge, type CrossHedge } from "./crossHedge.ts";
 import { PM_AMM_PROGRAM_ID, quoteProposedHedge } from "./pmAmmHedge.ts";
 
@@ -56,6 +56,12 @@ export async function runPerpCheck(input: { asset: string; side: Side; collatera
   };
 }
 
+// Does the stop-loss trigger before liquidation? Long: liquidation < stop < price. Short: price < stop < liquidation.
+export function stopBeforeLiquidation(side: Side, price: number, stop: number | null, liq: number | null): boolean {
+  if (!stop || !liq) return false;
+  return side === "LONG" ? liq < stop && stop < price : price < stop && stop < liq;
+}
+
 export type WalletScanRow = {
   position: Omit<WalletPosition, "raw">;
   verdict: Verdict;
@@ -64,6 +70,7 @@ export type WalletScanRow = {
   distanceAfter72hPct: number;
   range24hPct: number;
   safeTopUpUsdc: number;
+  stopLossFirst: boolean;
   alert: boolean;
 };
 
@@ -75,13 +82,28 @@ export async function scanWallet(wallet: string, minBufferPct = 8, deadline = ne
     const market = await fetchJupiterMarket(p.asset, p.side, deadline);
     const lev = Math.min(100, Math.max(1.1, p.leverage));
     const a = assessPerpWickRisk(market, { side: p.side, collateralUsdc: p.collateralUsd, leverage: lev });
-    // Prefer Jupiter's own liquidation price for the live distance when it returns one
-    const liveDist = p.liquidationPrice ? Math.abs(market.price - p.liquidationPrice) / market.price : a.distanceToLiqPct.now;
-    const alert = watchAlert(liveDist, a.distanceToLiqPct.h72, a.range24hPct, minBufferPct);
+    const r = scoreLivePosition(p, market.price, a);
+    const alert = watchAlert(r.distanceToLiqPct, r.distanceAfter72hPct, a.range24hPct, minBufferPct);
     const { raw: _raw, ...position } = p;
-    rows.push({ position, verdict: a.verdict, headline: a.headline, distanceToLiqPct: liveDist, distanceAfter72hPct: a.distanceToLiqPct.h72, range24hPct: a.range24hPct, safeTopUpUsdc: a.safeTopUpUsdc, alert });
+    rows.push({ position, verdict: r.verdict, headline: r.headline, distanceToLiqPct: r.distanceToLiqPct, distanceAfter72hPct: r.distanceAfter72hPct, range24hPct: a.range24hPct, safeTopUpUsdc: r.safeTopUpUsdc, stopLossFirst: r.stopLossFirst, alert });
   }
   return { wallet, count: positions.length, alerts: rows.filter((r) => r.alert).length, rows, checkedAt: new Date().toISOString() };
+}
+
+// Score an open position from Jupiter's own liquidation price. The model supplies only how far borrow creeps
+// it over 72h and today's swing. Distance is signed toward the loss: 0 means at or past liquidation.
+export function scoreLivePosition(p: WalletPosition, price: number, a: PerpAssessment) {
+  const towardLoss = (liq: number) => Math.max(0, (p.side === "LONG" ? price - liq : liq - price) / price);
+  const live = p.liquidationPrice ? towardLoss(p.liquidationPrice) : a.distanceToLiqPct.now;
+  const creep = Math.max(0, a.distanceToLiqPct.now - a.distanceToLiqPct.h72);
+  const after72 = Math.max(0, live - creep);
+  const need = SWING_MULTIPLE * a.range24hPct;
+  // one more USDC of collateral moves liquidation about 1/size of the price further away
+  const safeTopUpUsdc = Math.max(0, (need - after72) * p.sizeUsd);
+  const stopLossFirst = stopBeforeLiquidation(p.side, price, p.stopLossPrice, p.liquidationPrice);
+  const verdict: Verdict = after72 < a.range24hPct ? "TRAP" : after72 < need ? "CAUTION" : "ALLOW";
+  const headline = (verdict === "TRAP" ? "Liquidation trap." : verdict === "CAUTION" ? "Exposed to daily wicks." : "Buffer clears 24h range.") + (stopLossFirst ? ` Stop-loss at $${p.stopLossPrice} fires before liquidation.` : "");
+  return { verdict, headline, distanceToLiqPct: live, distanceAfter72hPct: after72, safeTopUpUsdc, stopLossFirst };
 }
 
 // Alert when the live buffer is under the trader's floor, or when 72h of borrow puts liquidation inside today's range.

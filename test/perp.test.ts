@@ -7,7 +7,8 @@ import {
 import { evaluateOracleGuard } from "../src/lib/oracle.ts";
 import { normalizeJupiterMarket, normalizeWalletPosition, MINTS } from "../src/lib/jupiterPerps.ts";
 import { classifyBarrierMarket, isLiquidHedge, parseDollarStrike } from "../src/lib/crossHedge.ts";
-import { watchAlert, hedgeStakeFor } from "../src/lib/perpCheck.ts";
+import { watchAlert, hedgeStakeFor, scoreLivePosition, stopBeforeLiquidation } from "../src/lib/perpCheck.ts";
+import { readFileSync } from "node:fs";
 
 const close = (a: number, b: number, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
 
@@ -137,7 +138,7 @@ test("Jupiter market normalization reads numeric strings and picks the side's bo
 });
 
 test("wallet position normalization maps mint to asset and drops junk", () => {
-  const p = normalizeWalletPosition({ marketMint: MINTS.SOL, side: "long", sizeUsd: "1500", collateralUsd: "100", entryPrice: "140", liquidationPrice: "131.2" });
+  const p = normalizeWalletPosition({ marketMint: MINTS.SOL, side: "long", size: "1500", collateral: "100", entryPrice: "140", liquidationPrice: "131.2" });
   assert.equal(p?.asset, "SOL");
   assert.equal(p?.side, "LONG");
   close(p!.leverage, 15);
@@ -182,4 +183,58 @@ test("a position eaten by fees is liquidatable at entry, not on the other side o
   assert.equal(a.distanceToLiqPct.h72, 0);
   assert.equal(a.verdict, "TRAP");
   assert.ok(a.touchProbability.h72 > 0.9999);
+});
+
+// A real Jupiter Perps response (Solana Mainnet, Dec 8 2026): a $144,591 SOL short with a stop-loss.
+const REAL = JSON.parse(readFileSync(new URL("./fixtures/jupiter-position-short.json", import.meta.url), "utf8"));
+
+test("real Jupiter position: dollar amounts come from the decimals, not the 6-decimal integers", () => {
+  const p = normalizeWalletPosition(REAL.dataList[0])!;
+  assert.equal(p.asset, "SOL");
+  assert.equal(p.side, "SHORT");
+  assert.equal(p.sizeUsd, 144591.66);
+  assert.equal(p.collateralUsd, 9286.47);
+  assert.equal(p.leverage, 15.57);
+  assert.equal(p.liquidationPrice, 64.1);
+  assert.equal(p.markPrice, 59.64);
+  assert.equal(p.stopLossPrice, 60.2);
+  assert.equal(p.borrowFeesUsd, 4.1);
+});
+
+test("real Jupiter position: integer-only amounts are divided by 1e6", () => {
+  const raw = { ...REAL.dataList[0] };
+  delete raw.size; delete raw.collateral;
+  const p = normalizeWalletPosition(raw)!;
+  close(p.sizeUsd, 144591.663325);
+  close(p.collateralUsd, 9286.46862);
+});
+
+test("real Jupiter position: scored from Jupiter's own liquidation price, stop-loss noticed", () => {
+  const p = normalizeWalletPosition(REAL.dataList[0])!;
+  const market: PerpMarket = { asset: "SOL", price: 59.64, high24h: 61.6, low24h: 58.5, openFeePct: 0.06, borrowRatePctPerHour: 0.0014, availableLiquidityUsd: null };
+  const a = assessPerpWickRisk(market, { side: "SHORT", collateralUsdc: p.collateralUsd, leverage: p.leverage });
+  const r = scoreLivePosition(p, 59.64, a);
+  close(r.distanceToLiqPct, (64.1 - 59.64) / 59.64);
+  assert.ok(r.distanceAfter72hPct <= r.distanceToLiqPct);
+  assert.equal(r.stopLossFirst, true);
+  assert.match(r.headline, /Stop-loss at \$60.2 fires before liquidation/);
+  // safe top-up is sized in real dollars for a $144k position, not billions
+  assert.ok(r.safeTopUpUsdc < 100_000);
+});
+
+test("stop-loss ordering for longs and shorts", () => {
+  assert.equal(stopBeforeLiquidation("SHORT", 59.64, 60.2, 64.1), true);
+  assert.equal(stopBeforeLiquidation("SHORT", 59.64, 65, 64.1), false);
+  assert.equal(stopBeforeLiquidation("LONG", 60, 57, 55), true);
+  assert.equal(stopBeforeLiquidation("LONG", 60, 54, 55), false);
+  assert.equal(stopBeforeLiquidation("LONG", 60, null, 55), false);
+});
+
+test("a position already past Jupiter's liquidation price reads 0% away, not a positive buffer", () => {
+  const p = normalizeWalletPosition({ ...REAL.dataList[0], liquidationPrice: "59.00" })!;
+  const market: PerpMarket = { asset: "SOL", price: 59.64, high24h: 61.6, low24h: 58.5, openFeePct: 0.06, borrowRatePctPerHour: 0.0014, availableLiquidityUsd: null };
+  const a = assessPerpWickRisk(market, { side: "SHORT", collateralUsdc: p.collateralUsd, leverage: p.leverage });
+  const r = scoreLivePosition(p, 59.64, a);
+  assert.equal(r.distanceToLiqPct, 0);
+  assert.equal(r.verdict, "TRAP");
 });

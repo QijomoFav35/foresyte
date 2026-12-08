@@ -2,7 +2,7 @@
 
 Know if a trade is a trap before you place it.
 
-Live: **[foresyte.onrender.com](https://foresyte.onrender.com)** · Solana Perps & Prediction Markets Hackathon entry (Main Track + Best use of the pm-AMM by PREDICT) · 122 tests (unit, property, route and MCP)
+Live: **[foresyte.onrender.com](https://foresyte.onrender.com)** · Solana Perps & Prediction Markets Hackathon entry (Main Track + Best use of the pm-AMM by PREDICT) · 127 tests (unit, property, route and MCP)
 
 Foresyte is a pre-trade firewall for Solana perps on Jupiter and for Polymarket. Type `SOL 15x long $500`, paste a Solana wallet, or paste a Polymarket link. Foresyte reads live data and answers ALLOW, CAUTION or TRAP, with the dollar fix. A trader can then sign a non-custodial SPL margin guard or a Predict pm-AMM hedge from Solflare or Phantom, and an agent can watch the wallet and get an ALERT before liquidation creeps in.
 
@@ -62,13 +62,13 @@ Judges: only the first table is new work.
 
 **Built before (PayBox × MoonPay hackathon, Nov 2026)**
 
-The Polymarket trap check, the $0.10 deep scan over x402, the request codes, the paid-scan log and the six PayBox tools listed further down. 61 of the 122 tests cover this part.
+The Polymarket trap check, the $0.10 deep scan over x402, the request codes, the paid-scan log and the six PayBox tools listed further down. 61 of the 127 tests cover this part.
 
 ## What works today and what is not claimed
 
 | What has been observed | Where the boundary is |
 | :--- | :--- |
-| Live Jupiter Perps, Binance and Coinbase reads on Solana Mainnet data, from a US server and from West Africa | Jupiter's wallet-positions response was parsed defensively; it has not been tested against a wallet with an open perp |
+| Live Jupiter Perps, Binance and Coinbase reads on Solana Mainnet data, from the hosted server and from West Africa | The wallet scan is tested against one real open position (a $144,591 SOL short with a stop-loss, saved in `test/fixtures/`); that first real response exposed a bug, fixed before submission: amounts were read from the 6-decimal integers and came out a million times too big |
 | The price guard failing closed when one venue did not answer (Binance refuses US servers), then passing once Binance's market-data host was used | Two venues, not an oracle network; Pyth's free endpoint needs a key |
 | `ApproveChecked`, a delegate pull, `Revoke` and the refused pull, all on Devnet | Run with Foresyte's own Devnet test USDC; on the site the same guard can be signed against Mainnet USDC |
 | A real swap on Predict's pm-AMM, on a market Foresyte seeded from live liquidation odds | Devnet with test USDC. Foresyte has not traded the pm-AMM on Mainnet |
@@ -84,7 +84,7 @@ The firewall reads Jupiter Perps on Solana Mainnet. The guard is one SPL Token i
 
 ```
 pnpm install && (cd server && npm install)
-node --test test/*.test.ts          # 122 tests: unit, property (thousands of random trades), route integration, MCP smoke (run pnpm build first)
+node --test test/*.test.ts          # 127 tests: unit, property (thousands of random trades), route integration, MCP smoke (run pnpm build first)
 cd server && npm run prove          # 5 on-chain steps on Devnet (needs the operator wallet from scripts/devnet-hedge-market.ts)
 cd server && npx tsx scripts/verify-all.ts https://foresyte.onrender.com
 ```
@@ -131,7 +131,7 @@ The safe top-up is the USDC that brings the 72h distance to 1.5 times the range.
 | Every paid Full Audit, with its onchain payment (Solscan or BaseScan) | the **Log** on the site, or [`/api/proof`](https://foresyte.onrender.com/api/proof) |
 | The paywall answers with a real x402 challenge (Solana first, Base second, 0.10 USDC) | `curl -i "https://foresyte.onrender.com/api/deep-scan?market=<polymarket link>"` |
 | No charge when a scan can't run: the server returns an error and the payment is never settled | [`server/index.ts`](server/index.ts), the guard before the paywall and the paid handler |
-| The trap math, on saved order books and rules | `pnpm unit` (122 tests, 61 for this part) |
+| The trap math, on saved order books and rules | `pnpm unit` (127 tests, 61 for this part) |
 
 ## The two traps
 
