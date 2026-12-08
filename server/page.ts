@@ -768,7 +768,7 @@ function perpHtml(d) {
     '<div class="facts">' +
       fact("Jupiter live price", px(a.entryPrice), "guard " + (d.oracle.guardPassed ? '<span class="ok-l">passed</span>' : '<span class="bad-l">failed</span>')) +
       fact("Liq creep now → 72h", px(a.liqPrice.now) + " &rarr; " + px(a.liqPrice.h72), pct(a.distanceToLiqPct.now) + " &rarr; " + pct(a.distanceToLiqPct.h72) + " away") +
-      fact("Buffer vs 24h range", pct(a.distanceToLiqPct.h72) + " / " + pct(a.range24hPct), "touch odds 72h " + pct(a.touchProbability.h72, 1)) +
+      fact("Buffer vs 24h range", pct(a.distanceToLiqPct.h72) + " / " + pct(a.range24hPct), "needs " + pct(1.5 * a.range24hPct) + " (1.5x swing), touch odds 72h " + pct(a.touchProbability.h72, 1)) +
       fact("Safe top-up", top > 0 ? "$" + top.toLocaleString("en-US") : "None needed", "clears 1.5x swing at 72h") +
       fact("Safe leverage cap", a.safeLeverageCap + "x", "at this collateral") +
       fact("24h break-even", px(a.allInBreakEven24h), "fees + 24h borrow") +
