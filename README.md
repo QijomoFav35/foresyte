@@ -2,11 +2,41 @@
 
 Know if a trade is a trap before you place it.
 
-Live: **[foresyte.onrender.com](https://foresyte.onrender.com)** · Solana Perps & Prediction Markets Hackathon entry (Main Track + Best use of the pm-AMM by PREDICT) · 91 unit tests
+Live: **[foresyte.onrender.com](https://foresyte.onrender.com)** · Solana Perps & Prediction Markets Hackathon entry (Main Track + Best use of the pm-AMM by PREDICT) · 93 unit tests
 
 Foresyte is a pre-trade firewall for Solana perps on Jupiter and for Polymarket. Type `SOL 15x long $500`, paste a Solana wallet, or paste a Polymarket link. Foresyte reads live data and answers ALLOW, CAUTION or TRAP, with the dollar fix. A trader can then sign a non-custodial SPL margin guard or a Predict pm-AMM hedge from Solflare or Phantom, and an agent can watch the wallet and get an ALERT before liquidation creeps in.
 
 Analysis, not financial advice. Foresyte never holds keys or funds. Every transaction it builds is unsigned and the user's wallet signs it.
+
+| Transaction Foresyte builds | Program | Instructions | Size |
+| :--- | :--- | :---: | :---: |
+| Margin guard: create token account if missing + `ApproveChecked` (opcode 13) | SPL Token | 2 | 353 / 1,232 bytes |
+| Kill switch: `Revoke` (opcode 5) | SPL Token | 1 | 204 / 1,232 bytes |
+| Liquidation hedge: compute budget + 4 idempotent token accounts + `swap` | Predict pm-AMM `GV1FM…N16y` | 6 | 702 / 1,232 bytes |
+
+## On-chain receipts (Solana Devnet)
+
+Recorded Dec 8, 2026 by `cd server && npm run prove`, which exits non-zero if any step fails. Receipts are also in [`server/proof-devnet.json`](server/proof-devnet.json) and on the site under Proof.
+
+| Step | What happened on chain | Transaction |
+| :--- | :--- | :--- |
+| 1. `ApproveChecked`, cap 5 test USDC | The delegate holds an allowance of exactly 5.000000 | [3o1RbN…Arcw](https://explorer.solana.com/tx/3o1RbNrEw2bLLm1pFs8pGSPFEbvWGx29s75PsXXaF7vEt1rFS2SJFgec8Yze91ExcUZPjMyQmByLSeGvxaV6Arcw?cluster=devnet) |
+| 2. Delegate pulls 1 test USDC | Allowed, inside the cap | [2dy7or…ZuD](https://explorer.solana.com/tx/2dy7ornRJxiUvwhk9wteoTLgprDb39fPXW7Cb4xKxjhHmujcgecE2Wjisc37N5Xos3EAPrTzSqrRbsUQqQp7ZDuD?cluster=devnet) |
+| 3. `Revoke` | The delegate is removed from the token account | [5zdzzX…zt](https://explorer.solana.com/tx/5zdzzXziU7M9rWH9h4Mhp8AQBaqoWqW7HHUt2yuAJAKDYbAth4QAzpFpgsDv6Khf1FhLzY3ahVtMyHSgmhRBPEzt?cluster=devnet) |
+| 4. The revoked delegate tries again | **Refused** by the token program: `owner does not match` | no transaction lands, by design |
+| 5. Predict pm-AMM swap, $5 YES | 20.17 YES bought at 23.2% on Foresyte's hedge market | [385KrX…kJYb](https://explorer.solana.com/tx/385KrXaTZae5LwfC4VZmk9CTgjjeeA8yPbrMYkgCGEDhR3N2EZvzaj8eGLDVZpAKRqc8AqFo3Ut3uFW9HvyhkJYb?cluster=devnet) |
+
+The hedge market is [`6eWT2h…7vvX`](https://explorer.solana.com/address/6eWT2hS14GxHzhvx5y8yo7RdaTJjptZ7dRtZ1E3B7vvX?cluster=devnet), "SOL below $55.30 by 12-11 UTC". `server/scripts/devnet-hedge-market.ts` created it from a live Jupiter read: SOL at $58.98, a 15x long with $500 liquidates at $55.30 after 72h of borrow, with 23.2% odds of touching that level in 72h. The market was seeded at exactly those odds.
+
+## Try it in two minutes
+
+| Step | Do this on [foresyte.onrender.com](https://foresyte.onrender.com) | You should see |
+| :--- | :--- | :--- |
+| 1 | Tap **SOL 25x long $500** | A verdict from Jupiter's live price: liquidation now, after 24h and after 72h, against today's swing, with the USDC top-up or leverage cap that fixes it |
+| 2 | Type `DOGE 10x long $500` | A refusal: Jupiter Perps lists SOL, BTC and ETH |
+| 3 | In the verdict, tap **Inspect bytes, no wallet** | The real unsigned `ApproveChecked` and `Revoke` on a live blockhash, opcode, accounts and byte size |
+| 4 | Paste any Solana wallet into the watchlist and tap **Arm alert** | ALERT / OK check URL; with a webhook, Foresyte pings it every 5 minutes while a position is at risk |
+| 5 | With Phantom or Solflare on Devnet, tap **Find a live pm-AMM market on Devnet**, then **Foresyte hedge** | A real swap on Predict's program, signed in your wallet |
 
 ## Built during this hackathon vs built before
 
@@ -22,29 +52,38 @@ Judges: only the first table is new work.
 | Predict pm-AMM hedge (`GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`): a binary seeded at Foresyte's liquidation odds (`initialPriceBps`), quoted with `L_eff = L0·sqrt(T−t)` and the 2% fee on the USDC leg; unsigned `ix.swap` with idempotent YES and NO ATAs for Solflare or Phantom | `src/lib/pmAmmHedge.ts` | `test/solana.test.ts` checks the quote against `@pm-amm/sdk/math` |
 | Polymarket barrier hedge: finds a live crypto price-barrier market near the liquidation price and walks its real CLOB book with the existing `walkAsks` engine; returns nothing when no market matches | `src/lib/crossHedge.ts` | `test/perp.test.ts` |
 | Web routes: `/api/perp-check`, `/api/perp-wallet/:address`, `/api/perp-guard-tx`, `/api/pm-amm/quote`, `/api/pm-amm/markets`, `/api/pm-amm/build-swap`, `/api/watch`, `/api/watch/:id/check`, and the paid `/api/perp-audit` (x402, $0.10 USDC on Solana) | `server/perp.ts` | `server/scripts/verify-all.ts` |
-| Agent watchlist: register a wallet and a buffer floor; polling the check URL returns ALERT or OK and POSTs to an https webhook on ALERT | `server/perp.ts`, `server/store.ts` | `test/perp.test.ts` (alert math) |
+| Agent watchlist: register a wallet and a buffer floor; the server checks every armed wallet every 5 minutes and POSTs to its https webhook on ALERT; the check URL also answers ALERT or OK | `server/perp.ts`, `server/store.ts` | `test/perp.test.ts` (alert math) |
+| Devnet hedge market: creates a test USDC and a pm-AMM market named after the 72h liquidation price and seeded at Foresyte's live odds | `server/scripts/devnet-hedge-market.ts` | market `6eWT2h…7vvX` on Devnet |
+| On-chain proof: approve, delegate pull, revoke, refused pull, pm-AMM swap; exits non-zero on any failure | `server/scripts/prove-devnet.ts` | the receipts table above |
 | MCP tools: `perp_trap_check`, `perp_wallet_watch`, `build_spl_guard`, `perp_deep_audit` | `src/tools/perps.ts`, `src/plugin.ts` | `pnpm typecheck`, `pnpm build` |
 | Site: perp chat, Solflare-first wallet connect (Phantom fallback), SPL guard signing with a raw instruction inspector, pm-AMM Devnet swap, watchlist button, agents section, this truth table | `server/page.ts`, `server/web/wallet.ts` | live site |
 
 **Built before (PayBox × MoonPay hackathon, Nov 2026)**
 
-The Polymarket trap check, the $0.10 deep scan over x402, the request codes, the paid-scan log and the six PayBox tools listed further down. 61 of the 91 tests cover this part.
+The Polymarket trap check, the $0.10 deep scan over x402, the request codes, the paid-scan log and the six PayBox tools listed further down. 61 of the 93 tests cover this part.
 
 ## What works today and what is not claimed
 
-Works: live reads from Jupiter Perps on Solana Mainnet, Binance and Coinbase; the risk math; real unsigned SPL and pm-AMM transactions your wallet can sign; the x402 paywall on `/api/perp-audit`; the watchlist and webhook.
+| What has been observed | Where the boundary is |
+| :--- | :--- |
+| Live Jupiter Perps, Binance and Coinbase reads on Solana Mainnet data, from a US server and from West Africa | Jupiter's wallet-positions response was parsed defensively; it has not been tested against a wallet with an open perp |
+| The price guard failing closed when one venue did not answer (Binance refuses US servers), then passing once Binance's market-data host was used | Two venues, not an oracle network; Pyth's free endpoint needs a key |
+| `ApproveChecked`, a delegate pull, `Revoke` and the refused pull, all on Devnet | Run with Foresyte's own Devnet test USDC; on the site the same guard can be signed against Mainnet USDC |
+| A real swap on Predict's pm-AMM, on a market Foresyte seeded from live liquidation odds | Devnet with test USDC. Foresyte has not traded the pm-AMM on Mainnet |
+| The x402 402 challenge on `/api/perp-audit`, 0.10 USDC on Solana Mainnet | |
 
-Not claimed: Foresyte does not open, close or top up a perp position for you, and it does not run a keeper. The SPL guard gives that permission to a wallet you choose. Foresyte does not create pm-AMM markets; the seeded-market hedge is a quote, and the swap button trades on markets that already exist on Devnet. The Polymarket hedge appears only when a liquid barrier market matches.
+Not claimed: Foresyte does not open, close or top up a perp position for you, and it does not run a keeper. The SPL guard gives that permission to a wallet you choose. The Polymarket hedge appears only when a liquid barrier market matches; books with fills under 2 cents or more than 25% slippage are skipped.
 
 ## Why Solana
 
-The firewall reads Jupiter Perps on Solana Mainnet. The guard is one SPL Token instruction your wallet signs in a 279-byte transaction (Revoke is 204 bytes, both well under the 1,232-byte limit). The hedge settles on Predict's pm-AMM program on Solana. Agents pay for the paid verdict in USDC on Solana over x402.
+The firewall reads Jupiter Perps on Solana Mainnet. The guard is one SPL Token instruction your wallet signs, in a 353-byte transaction that also creates the token account if it is missing (Revoke is 204 bytes, both well under the 1,232-byte limit). The hedge settles on Predict's pm-AMM program on Solana. Agents pay for the paid verdict in USDC on Solana over x402.
 
 ## Verify it yourself
 
 ```
 pnpm install && (cd server && npm install)
-node --test test/*.test.ts          # 91 tests
+node --test test/*.test.ts          # 93 tests
+cd server && npm run prove          # 5 on-chain steps on Devnet (needs the operator wallet from scripts/devnet-hedge-market.ts)
 cd server && npx tsx scripts/verify-all.ts https://foresyte.onrender.com
 ```
 
@@ -78,7 +117,7 @@ The safe top-up is the USDC that brings the 72h distance to 1.5 times the range.
 | Every paid Full Audit, with its onchain payment (Solscan or BaseScan) | the **Log** on the site, or [`/api/proof`](https://foresyte.onrender.com/api/proof) |
 | The paywall answers with a real x402 challenge (Solana first, Base second, 0.10 USDC) | `curl -i "https://foresyte.onrender.com/api/deep-scan?market=<polymarket link>"` |
 | No charge when a scan can't run: the server returns an error and the payment is never settled | [`server/index.ts`](server/index.ts), the guard before the paywall and the paid handler |
-| The trap math, on saved order books and rules | `pnpm unit` (91 tests, 61 for this part) |
+| The trap math, on saved order books and rules | `pnpm unit` (93 tests, 61 for this part) |
 
 ## The two traps
 
