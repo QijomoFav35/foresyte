@@ -85,7 +85,7 @@ export function perpRoutes(app: express.Express, freeLimit: Mw, deps: { getWatch
   });
 
   app.get("/api/pm-amm/markets", freeLimit, async (_req, res) => {
-    try { res.json({ programId: PM_AMM_PROGRAM_ID, network: "devnet", markets: (await listOpenMarkets("devnet")).slice(0, 25) }); }
+    try { res.json({ programId: PM_AMM_PROGRAM_ID, network: "devnet", markets: (await listOpenMarkets("devnet")).slice(0, 200) }); }
     catch (e) { res.json({ programId: PM_AMM_PROGRAM_ID, network: "devnet", markets: [], note: e instanceof Error ? e.message : "unavailable" }); }
   });
 

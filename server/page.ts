@@ -757,6 +757,8 @@ function parsePerp(text) {
   return { asset, side, leverage: Number(lev[1]), collateral: amt ? Number(amt[1].replace(/,/g, "")) : 100 };
 }
 
+// On-chain pm-AMM names are capped at 32 bytes, so creators write ">" and "<". Show them in words.
+function plainName(n) { return String(n).replace(/\s*>=\s*/g, " at or above ").replace(/\s*<=\s*/g, " at or below ").replace(/\s*>\s*/g, " above ").replace(/\s*<\s*/g, " below ").replace(/\s*@\s*/g, " at ").replace(/\s+/g, " ").trim(); }
 function fact(label, value, note) { return '<div class="fact"><span>' + esc(label) + "</span><b>" + value + "</b>" + (note ? "<small>" + note + "</small>" : "") + "</div>"; }
 
 function perpHtml(d) {
@@ -848,7 +850,7 @@ function wirePerp(el, d) {
       if (!m.markets.length) { out.innerHTML = '<p class="meta">' + esc(m.note || "No open pm-AMM markets on Devnet right now") + "</p>"; return; }
       const mine = (x) => (String(x.name).toUpperCase().includes(a.asset) ? 2 : 0) + (/below|above/i.test(x.name) ? 1 : 0);
       m.markets.sort((x, y) => mine(y) - mine(x) || y.endTs - x.endTs);
-      out.innerHTML = '<div class="acts">' + m.markets.slice(0, 6).map((x) => '<button class="pill ghost small" type="button" data-mk="' + esc(x.pubkey) + '">' + esc(x.name) + " &middot; YES " + pct(x.priceYes, 0) + "</button>").join("") + '</div><p class="meta">Tap one to buy $5 YES on Devnet with your wallet</p>';
+      out.innerHTML = '<div class="acts">' + m.markets.slice(0, 6).map((x) => '<button class="pill ghost small" type="button" data-mk="' + esc(x.pubkey) + '">' + esc(plainName(x.name)) + " &middot; YES " + pct(x.priceYes, 0) + "</button>").join("") + '</div><p class="meta">Tap one to buy $5 YES on Devnet with your wallet</p>';
       out.querySelectorAll("[data-mk]").forEach((b) => b.addEventListener("click", async () => {
         try {
           const w = await ensureWallet();
