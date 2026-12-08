@@ -74,7 +74,9 @@ export function barrierTouchProbability(spot: number, barrier: number, dailyVol:
 
 export function computeLiquidationPrice(side: Side, entry: number, sizeUsd: number, equityUsd: number): number {
   const maintenance = sizeUsd / MAX_LEVERAGE;
-  const cushion = (equityUsd - maintenance) / sizeUsd; // fractional move that wipes the cushion
+  // fractional move that wipes the cushion; once fees and borrow have eaten past maintenance it is 0:
+  // the position is liquidatable at entry, never "on the other side" of it
+  const cushion = Math.max(0, (equityUsd - maintenance) / sizeUsd);
   const p = side === "LONG" ? entry * (1 - cushion) : entry * (1 + cushion);
   return Math.max(0, p);
 }
@@ -99,7 +101,7 @@ export function assessPerpWickRisk(market: PerpMarket, input: PerpInput): PerpAs
     h24: computeLiquidationPrice(side, entry, size, equityAt(24)),
     h72: computeLiquidationPrice(side, entry, size, equityAt(72)),
   };
-  const dist = (p: number) => Math.abs(entry - p) / entry;
+  const dist = (p: number) => (side === "LONG" ? entry - p : p - entry) / entry; // signed toward the loss, never negative given the clamp
   const distance = { now: dist(liq.now), h24: dist(liq.h24), h72: dist(liq.h72) };
 
   const range = market.high24h > 0 && market.low24h > 0 ? (market.high24h - market.low24h) / entry : 0;

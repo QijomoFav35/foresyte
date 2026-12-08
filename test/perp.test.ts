@@ -173,3 +173,13 @@ test("dust books and heavy slippage are not offered as hedges", () => {
   assert.equal(isLiquidHedge(null, 0.2), false);
   assert.equal(isLiquidHedge(0.22, 0.20), true); // 10% slippage at 22 cents
 });
+
+test("a position eaten by fees is liquidatable at entry, not on the other side of it (property-test regression)", () => {
+  // found by test/perp.property.test.ts: 99x short where 72h of borrow passes maintenance
+  const m: PerpMarket = { asset: "BTC", price: 75249.25, high24h: 76000, low24h: 74000, openFeePct: 0.06, borrowRatePctPerHour: 0.015, availableLiquidityUsd: null };
+  const a = assessPerpWickRisk(m, { side: "SHORT", collateralUsdc: 21292.72, leverage: 99.49 });
+  assert.equal(a.liqPrice.h72, 75249.25);
+  assert.equal(a.distanceToLiqPct.h72, 0);
+  assert.equal(a.verdict, "TRAP");
+  assert.ok(a.touchProbability.h72 > 0.9999);
+});
