@@ -122,6 +122,12 @@ test("watchlist: arm, check returns ALERT, webhook fires; private webhooks are r
   const check = await get(`/api/watch/${armed.body.id}/check`);
   assert.equal(check.body.status, "ALERT");
   assert.equal(check.body.alerts.length, 1);
+  const fix = check.body.alerts[0].fix;
+  assert.ok(fix.topUpUsdc >= 0);
+  assert.equal(fix.splGuard.path, "/api/perp-guard-tx");
+  assert.equal(fix.splGuard.body.owner, "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM");
+  assert.ok(fix.splGuard.body.capUsdc >= 10);
+  assert.ok(fix.pmAmmFullCoverUsdc > 0 && fix.pmAmmFullCoverUsdc < 500);
   assert.match(check.body.webhook, /^delivered/);
   assert.deepEqual(state.webhooks, ["https://hooks.example.com/foresyte"]);
   for (const hook of ["https://127.0.0.1/x", "http://hooks.example.com/x", "https://192.168.1.2/x", "https://metadata.internal/x"]) {

@@ -14,8 +14,8 @@ import { runPerpCheck, scanWallet } from "../src/lib/perpCheck.ts";
 import { buildSplGuardTransactions, latestBlockhash } from "../src/lib/splGuard.ts";
 import { web3 } from "../src/lib/solanaDeps.ts";
 import { existsSync, readFileSync } from "node:fs";
-import { buildSwapTransaction, fetchFeaturedMarkets, listOpenMarkets, PM_AMM_PROGRAM_ID, quoteProposedHedge } from "../src/lib/pmAmmHedge.ts";
-import type { Side } from "../src/lib/perpRisk.ts";
+import { buildSwapTransaction, fetchFeaturedMarkets, fullCoverHedge, listOpenMarkets, PM_AMM_PROGRAM_ID, quoteProposedHedge } from "../src/lib/pmAmmHedge.ts";
+import { barrierTouchProbability, computeParkinsonVol, type Side } from "../src/lib/perpRisk.ts";
 import type { FeedItem, Watch } from "./store.ts";
 import type { PerpCheck } from "../src/lib/perpCheck.ts";
 
@@ -58,6 +58,30 @@ function safeWebhook(url: unknown): string | null {
   return u.toString();
 }
 
+// Each alert carries what an agent can do next: the top-up, the SPL guard request to sign, and the cost of a
+// pm-AMM hedge that would repay the collateral if the position is liquidated.
+export function withFixes<T extends { safeTopUpUsdc: number; position: { collateralUsd: number }; distanceAfter72hPct: number; range24hPct: number }>(rows: T[], wallet: string) {
+  return rows.map((r) => {
+    const cap = Math.max(10, Math.ceil(r.safeTopUpUsdc));
+    // Same model as the perp check: Parkinson daily vol from today's swing, then 72h barrier-touch odds
+    // for the position's real distance to liquidation after 72h of borrow, clamped to the pm-AMM seed range.
+    const vol = computeParkinsonVol(1 + r.range24hPct, 1);
+    const touch = barrierTouchProbability(1, Math.max(1e-6, 1 - r.distanceAfter72hPct), vol, 72);
+    const odds = Math.round(Math.min(9500, Math.max(500, touch * 10_000)));
+    let fullCoverUsdc: number | null = null;
+    try { const f = fullCoverHedge(odds, r.position.collateralUsd); fullCoverUsdc = f.reachable ? Math.round(f.costUsdc * 100) / 100 : null; } catch {}
+    return {
+      ...r,
+      fix: {
+        topUpUsdc: Math.ceil(r.safeTopUpUsdc),
+        splGuard: { method: "POST", path: "/api/perp-guard-tx", body: { owner: wallet, delegate: "<your keeper or agent wallet>", capUsdc: cap } },
+        pmAmmFullCoverUsdc: fullCoverUsdc,
+        pmAmmSeedBpsUsed: odds,
+      },
+    };
+  });
+}
+
 // Background checker: every WATCH_INTERVAL_MIN minutes, scan each armed wallet and POST to its webhook when it
 // goes to ALERT (and again every 30 minutes while it stays there). Agents get pinged without polling.
 async function postWebhook(url: string, payload: unknown): Promise<string> {
@@ -81,7 +105,7 @@ export function startWatchLoop(deps: { listWatches: () => Promise<Watch[]>; save
           const last = w.lastAlertAt ? Date.parse(w.lastAlertAt) : 0;
           const due = status === "ALERT" && (w.lastStatus !== "ALERT" || Date.now() - last > 30 * 60_000);
           let webhook = w.lastWebhook ?? null;
-          if (due) webhook = await postWebhook(w.webhookUrl!, { status, watchId: w.id, wallet: w.wallet, minBufferPct: w.minBufferPct, positions: scan.count, alerts: scan.rows.filter((r) => r.alert), checkedAt: scan.checkedAt, source: "foresyte-watch-loop" });
+          if (due) webhook = await postWebhook(w.webhookUrl!, { status, watchId: w.id, wallet: w.wallet, minBufferPct: w.minBufferPct, positions: scan.count, alerts: withFixes(scan.rows.filter((r) => r.alert), w.wallet), checkedAt: scan.checkedAt, source: "foresyte-watch-loop" });
           await deps.saveWatch({ ...w, lastStatus: status, lastCheckedAt: scan.checkedAt, ...(due ? { lastAlertAt: scan.checkedAt, lastWebhook: webhook } : {}) });
           if (due) console.log(`[watch] ${w.id} ALERT -> ${webhook}`);
         } catch (e) { console.error(`[watch] ${w.id}`, e instanceof Error ? e.message : e); }
@@ -208,7 +232,7 @@ export function perpRoutes(app: express.Express, freeLimit: Mw, deps: { getWatch
     try {
       const scan = await scanWallet(w.wallet, w.minBufferPct);
       const status = scan.alerts > 0 ? "ALERT" : "OK";
-      const payload = { status, watchId: w.id, wallet: w.wallet, minBufferPct: w.minBufferPct, positions: scan.count, alerts: scan.rows.filter((r) => r.alert), checkedAt: scan.checkedAt };
+      const payload = { status, watchId: w.id, wallet: w.wallet, minBufferPct: w.minBufferPct, positions: scan.count, alerts: withFixes(scan.rows.filter((r) => r.alert), w.wallet), checkedAt: scan.checkedAt };
       let webhook: string | null = null;
       if (status === "ALERT" && w.webhookUrl) {
         webhook = await fetch(w.webhookUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(3000), redirect: "error" })
