@@ -1,0 +1,41 @@
+{
+  "at": "2026-12-08T17:27:28.694Z",
+  "network": "devnet",
+  "owner": "9fNyeKtbvNqaHktaJNJ774z8bsCCUNuwa9SdCzuKuRWm",
+  "mint": "8z1enUvUAB9snQPbJYDMyWitcotdyCnyFQ2Y5j5c3nMV",
+  "receipts": [
+    {
+      "step": "1. SPL ApproveChecked (opcode 13), cap 5 test USDC",
+      "result": "delegate Ex2AzoQe4BmmLDNUVFYkYuUD1EdAA2b4kUyinX4BxXir holds 5.000000 on chain",
+      "signature": "3o1RbNrEw2bLLm1pFs8pGSPFEbvWGx29s75PsXXaF7vEt1rFS2SJFgec8Yze91ExcUZPjMyQmByLSeGvxaV6Arcw",
+      "explorer": "https://explorer.solana.com/tx/3o1RbNrEw2bLLm1pFs8pGSPFEbvWGx29s75PsXXaF7vEt1rFS2SJFgec8Yze91ExcUZPjMyQmByLSeGvxaV6Arcw?cluster=devnet",
+      "bytes": 353
+    },
+    {
+      "step": "2. Delegate pulls 1 test USDC",
+      "result": "allowed, inside the cap",
+      "signature": "2dy7ornRJxiUvwhk9wteoTLgprDb39fPXW7Cb4xKxjhHmujcgecE2Wjisc37N5Xos3EAPrTzSqrRbsUQqQp7ZDuD",
+      "explorer": "https://explorer.solana.com/tx/2dy7ornRJxiUvwhk9wteoTLgprDb39fPXW7Cb4xKxjhHmujcgecE2Wjisc37N5Xos3EAPrTzSqrRbsUQqQp7ZDuD?cluster=devnet"
+    },
+    {
+      "step": "3. SPL Revoke (opcode 5), kill switch",
+      "result": "delegate removed on chain",
+      "signature": "5zdzzXziU7M9rWH9h4Mhp8AQBaqoWqW7HHUt2yuAJAKDYbAth4QAzpFpgsDv6Khf1FhLzY3ahVtMyHSgmhRBPEzt",
+      "explorer": "https://explorer.solana.com/tx/5zdzzXziU7M9rWH9h4Mhp8AQBaqoWqW7HHUt2yuAJAKDYbAth4QAzpFpgsDv6Khf1FhLzY3ahVtMyHSgmhRBPEzt?cluster=devnet",
+      "bytes": 204
+    },
+    {
+      "step": "4. Revoked delegate refused",
+      "result": "token program rejected the transfer: Program log: Error: owner does not match",
+      "signature": null,
+      "explorer": null
+    },
+    {
+      "step": "5. Predict pm-AMM swap, $5 YES",
+      "result": "market 6eWT2hS14GxHzhvx5y8yo7RdaTJjptZ7dRtZ1E3B7vvX, quoted 20.17 YES at 23.2%, 6 instructions",
+      "signature": "385KrXaTZae5LwfC4VZmk9CTgjjeeA8yPbrMYkgCGEDhR3N2EZvzaj8eGLDVZpAKRqc8AqFo3Ut3uFW9HvyhkJYb",
+      "explorer": "https://explorer.solana.com/tx/385KrXaTZae5LwfC4VZmk9CTgjjeeA8yPbrMYkgCGEDhR3N2EZvzaj8eGLDVZpAKRqc8AqFo3Ut3uFW9HvyhkJYb?cluster=devnet",
+      "bytes": 702
+    }
+  ]
+}
