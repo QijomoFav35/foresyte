@@ -14,7 +14,8 @@
     "conformance": "node scripts/conformance.mjs",
     "test": "node scripts/test.mjs",
     "typecheck": "tsc --noEmit",
-    "unit": "node --test test/*.test.ts"
+    "unit": "node --test test/*.test.ts",
+    "foresyte": "node src/cli.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/server": "2.0.0",
@@ -27,5 +28,8 @@
     "tsx": "4.23.12",
     "typescript": "5.9.3",
     "ajv": "8.20.0"
+  },
+  "bin": {
+    "foresyte": "src/cli.ts"
   }
 }
