@@ -5,7 +5,7 @@ import {
   buildSplGuardTransactions, decodeApproveCheckedData, encodeApproveChecked, encodeRevoke, associatedTokenAddress, usdcToRaw,
   TOKEN_PROGRAM_ID, USDC_MAINNET, MAX_TX_BYTES, OP_APPROVE_CHECKED, OP_REVOKE,
 } from "../src/lib/splGuard.ts";
-import { effectiveLiquidity, quoteProposedHedge, quoteSwap, seededReserves, SWAP_FEE } from "../src/lib/pmAmmHedge.ts";
+import { effectiveLiquidity, quoteProposedHedge, quoteSwap, rescaleReserves, seededReserves, SWAP_FEE } from "../src/lib/pmAmmHedge.ts";
 import { pmAmmMath, web3 } from "../src/lib/solanaDeps.ts";
 
 const require = createRequire(new URL("../server/package.json", import.meta.url));
@@ -96,4 +96,19 @@ test("pm-AMM quote takes the 2% fee off the USDC leg before the curve", () => {
 test("cheaper seed (rarer liquidation) means a bigger payout multiple", () => {
   assert.ok(quoteProposedHedge(800, 25).payoutMultiple > quoteProposedHedge(5000, 25).payoutMultiple);
   assert.ok(quoteProposedHedge(5000, 25).payoutMultiple > 1);
+});
+
+test("reserves are rescaled from the last accrual to now, price unchanged, quote shrinks", () => {
+  const m = pmAmmMath();
+  const T = 1_000_000, last = T - 72 * 3600, now = T - 36 * 3600;
+  const r = seededReserves(3000, 250, 72 * 3600);
+  const s = rescaleReserves(r.reserveYes, r.reserveNo, T, last, now);
+  close(s.ratio, Math.sqrt(0.5));
+  const lNow = effectiveLiquidity(r.lZero, T, now);
+  close(m.priceFromReserves(s.reserveYes, s.reserveNo, lNow), 0.3, 1e-6);
+  const stale = quoteSwap(r.reserveYes, r.reserveNo, r.lZero, T, now, 25, "yes", 100, now);
+  const fresh = quoteSwap(r.reserveYes, r.reserveNo, r.lZero, T, now, 25, "yes", 100, last);
+  assert.ok(fresh.sharesOut < stale.sharesOut);
+  close(fresh.priceBefore, 0.3, 1e-6);
+  assert.equal(rescaleReserves(10, 20, T, now, now).ratio, 1);
 });

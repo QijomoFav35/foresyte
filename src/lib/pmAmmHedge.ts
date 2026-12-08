@@ -33,6 +33,13 @@ export type PmQuote = {
 };
 
 // Reserves and L0 in 6-decimal micro-units. amountInUsdc in human USDC.
+// Stored reserves are as of the market's last accrual. The program rescales them to now before a swap:
+// reserves * L_eff(now) / L_eff(lastAccrual) = reserves * sqrt((T - now) / (T - lastAccrual)). Price is unchanged.
+export function rescaleReserves(reserveYes: number, reserveNo: number, endTs: number, lastAccrualTs: number, nowTs: number) {
+  const r = Math.sqrt(Math.max(endTs - nowTs, 1) / Math.max(endTs - lastAccrualTs, 1));
+  return { reserveYes: reserveYes * r, reserveNo: reserveNo * r, ratio: r };
+}
+
 export function quoteSwap(
   reserveYes: number,
   reserveNo: number,
@@ -42,9 +49,11 @@ export function quoteSwap(
   amountInUsdc: number,
   side: "yes" | "no",
   slippageBps = 100,
+  lastAccrualTs: number = nowTs,
 ): PmQuote {
   const m = pmAmmMath();
   const lEff = effectiveLiquidity(lZero, endTs, nowTs);
+  ({ reserveYes, reserveNo } = rescaleReserves(reserveYes, reserveNo, endTs, lastAccrualTs, nowTs));
   const inRaw = amountInUsdc * 1e6;
   const net = inRaw * (1 - SWAP_FEE);
   const before = m.priceFromReserves(reserveYes, reserveNo, lEff);
@@ -122,7 +131,8 @@ export async function fetchFeaturedMarkets(network: "devnet" | "mainnet" = "devn
     if (!a) continue;
     const endTs = Number(a.endTs.toString());
     if (a.resolved || endTs <= now) continue;
-    const lZero = toNum(a.lZero), reserveYes = toNum(a.reserveYes), reserveNo = toNum(a.reserveNo);
+    const lZero = toNum(a.lZero);
+    const { reserveYes, reserveNo } = rescaleReserves(toNum(a.reserveYes), toNum(a.reserveNo), endTs, Number(a.lastAccrualTs.toString()), now);
     const lEff = effectiveLiquidity(lZero, endTs, now);
     out.push({ pubkey: addr, name: decodeName(a.name), endTs, resolved: false, reserveYes, reserveNo, lZero, priceYes: lEff > 0 ? m.priceFromReserves(reserveYes, reserveNo, lEff) : 0.5, featured: true });
   }
@@ -139,8 +149,7 @@ export async function listOpenMarkets(network: "devnet" | "mainnet" = "devnet"):
     .map(({ publicKey, account: a }) => {
       const endTs = Number(a.endTs.toString());
       const lZero = toNum(a.lZero);
-      const reserveYes = toNum(a.reserveYes);
-      const reserveNo = toNum(a.reserveNo);
+      const { reserveYes, reserveNo } = rescaleReserves(toNum(a.reserveYes), toNum(a.reserveNo), endTs, Number(a.lastAccrualTs.toString()), now);
       const lEff = effectiveLiquidity(lZero, endTs, now);
       return { pubkey: publicKey.toBase58(), name: decodeName(a.name), endTs, resolved: !!a.resolved, reserveYes, reserveNo, lZero, priceYes: lEff > 0 ? m.priceFromReserves(reserveYes, reserveNo, lEff) : 0.5 };
     })
@@ -166,7 +175,7 @@ export async function buildSwapTransaction(args: {
   const now = Math.floor(Date.now() / 1000);
   const endTs = Number(m.endTs.toString());
   if (m.resolved || endTs <= now) throw new Error("That market is closed.");
-  const q = quoteSwap(toNum(m.reserveYes), toNum(m.reserveNo), toNum(m.lZero), endTs, now, args.amountUsdc, args.side, args.slippageBps ?? 100);
+  const q = quoteSwap(toNum(m.reserveYes), toNum(m.reserveNo), toNum(m.lZero), endTs, now, args.amountUsdc, args.side, args.slippageBps ?? 100, Number(m.lastAccrualTs.toString()));
 
   const mint = m.collateralMint;
   const ata = (owner: any, mintPk: any, offCurve = false) => spl.getAssociatedTokenAddressSync(mintPk, owner, offCurve);

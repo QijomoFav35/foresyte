@@ -117,7 +117,8 @@ try {
 // 5. Real pm-AMM swap on Foresyte's hedge market
 try {
   const market = FEATURED_MARKETS[0]!;
-  const built = await buildSwapTransaction({ user: owner.publicKey.toBase58(), market, side: "yes", amountUsdc: 5, network: "devnet" });
+  const built = await buildSwapTransaction({ user: owner.publicKey.toBase58(), market, side: "yes", amountUsdc: 5, network: "devnet", slippageBps: 300 });
+  console.log(`      quote: ${built.quote.sharesOut.toFixed(4)} YES, min out ${built.quote.minOutputRaw} raw (3% slippage room)`);
   const sig = await sendSigned(built.txBase64, [owner]);
   if (!(await programRan(sig, PM_AMM_PROGRAM_ID))) throw new Error("pm-AMM program not found in the logs");
   pass("5. Predict pm-AMM swap, $5 YES", `market ${market}, quoted ${built.quote.sharesOut.toFixed(2)} YES at ${(built.quote.priceBefore * 100).toFixed(1)}%, ${built.instructions} instructions`, sig, built.wireSizeBytes);
