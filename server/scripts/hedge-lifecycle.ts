@@ -17,7 +17,7 @@ import { Deadline } from "../../src/lib/http.ts";
 import { fetchJupiterMarket } from "../../src/lib/jupiterPerps.ts";
 import { assessPerpWickRisk, barrierTouchProbability, type Side } from "../../src/lib/perpRisk.ts";
 import { buildSwapTransaction, chainNow, PM_AMM_PROGRAM_ID, PM_AMM_USDC_DEVNET } from "../../src/lib/pmAmmHedge.ts";
-import { decideSettlement, fetchWindowCandles } from "../../src/lib/settle.ts";
+import { settleAndClaim } from "./settle-lib.ts";
 
 const require = createRequire(import.meta.url);
 const web3 = require("@solana/web3.js");
@@ -101,29 +101,4 @@ while (Date.now() < waitUntil) {
 }
 process.stdout.write("\n");
 
-// 5. settle from two venues, then resolve on chain
-const candles = await fetchWindowCandles(a.asset, startTs, endTs);
-const decision = decideSettlement(direction, strike, candles.binance, candles.coinbase, startTs, endTs);
-if (decision.outcome === "REFUSE") {
-  log("4. Settle", `REFUSED: ${decision.reason}. The market is left unresolved.`);
-  save({ market: created.marketPda, name, strike, direction, decision });
-  process.exit(1);
-}
-const extremeWord = direction === "below" ? "lowest" : "highest";
-log("4. Settle", `${decision.outcome}: Binance ${extremeWord} $${decision.binance.extreme} over ${decision.binance.candles} candles, Coinbase ${extremeWord} $${decision.coinbase.extreme} over ${decision.coinbase.candles} candles, strike $${s}; both venues agree`);
-const resolveSig = await client.send.resolveMarket(market, decision.outcome === "YES" ? "yes" : "no");
-log("5. Resolve", `market resolved ${decision.outcome} on chain by its authority`, resolveSig);
-
-// 6. claim
-try {
-  const sig = await client.send.claimWinnings(market);
-  const after = (await spl.getAccount(conn, ownerAta)).amount as bigint;
-  log("6. Claim winnings", decision.outcome === "YES" ? `YES paid out; test USDC balance ${(Number(after - before) / 1e6).toFixed(2)} vs before the trade` : "claimed (YES lost, so this returns nothing for YES)", sig);
-} catch (e: any) { log("6. Claim winnings", decision.outcome === "YES" ? `claim failed: ${(e.message || "").split("\n")[0]}` : "nothing to claim: the hedge did not pay because price never reached the strike"); }
-try {
-  const sig = await client.send.claimLpResiduals(market);
-  log("7. Claim LP residuals", "liquidity and fees returned to the operator", sig);
-} catch (e: any) { log("7. Claim LP residuals", `not claimed: ${(e.message || "").split("\n")[0]}`); }
-
-save({ market: created.marketPda, name, strike, direction, decision });
-console.log(`\nLifecycle complete: priced, entered, settled and resolved ${decision.outcome}. Receipts in server/lifecycle-devnet.json`);
+await settleAndClaim({ client, conn, kp, spl, mint, market, startTs, endTs, strike, direction, strikeLabel: s, asset: a.asset, before, log, save: (x) => save({ market: created.marketPda, name, strike, direction, ...x }) });

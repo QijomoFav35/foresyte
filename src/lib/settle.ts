@@ -2,7 +2,6 @@
 // Two venues' 1-minute candles must agree, the same fail-closed rule as the pre-trade price guard.
 // A long's hedge ("SOL below $X") resolves YES if any candle's low reached X; a short's ("above $X") if any high did.
 
-import { Deadline, getJson } from "./http.ts";
 
 export type Candle = { t: number; low: number; high: number }; // t = candle open, unix seconds
 export type Touch = { touched: boolean; extreme: number | null; candles: number };
@@ -46,12 +45,29 @@ const PAIRS: Record<string, { binance: string; coinbase: string }> = {
   ETH: { binance: "ETHUSDT", coinbase: "ETH-USD" },
 };
 
-export async function fetchWindowCandles(asset: string, startTs: number, endTs: number, deadline = new Deadline(10000)) {
+// Candle downloads get their own patience: 10 s per try, three tries, Binance's backup hosts.
+async function fetchJsonPatient(urls: string[], tries = 3): Promise<unknown> {
+  let last: unknown;
+  for (let i = 0; i < tries; i++) {
+    for (const url of urls) {
+      try {
+        const r = await fetch(url, { headers: { accept: "application/json", "user-agent": "foresyte-settle" }, signal: AbortSignal.timeout(10_000) });
+        if (r.ok) return await r.json();
+        last = new Error(`${new URL(url).host} answered HTTP ${r.status}`);
+      } catch (e) { last = e; }
+    }
+    await new Promise((r) => setTimeout(r, 1500 * (i + 1)));
+  }
+  throw last instanceof Error ? last : new Error("candle source did not answer");
+}
+
+export async function fetchWindowCandles(asset: string, startTs: number, endTs: number) {
   const p = PAIRS[asset];
   if (!p) throw new Error(`no candle source for ${asset}`);
+  const q = `symbol=${p.binance}&interval=1m&startTime=${(startTs - 60) * 1000}&endTime=${endTs * 1000}&limit=1000`;
   const [b, c] = await Promise.all([
-    getJson(`https://data-api.binance.vision/api/v3/klines?symbol=${p.binance}&interval=1m&startTime=${(startTs - 60) * 1000}&endTime=${endTs * 1000}&limit=1000`, deadline),
-    getJson(`https://api.exchange.coinbase.com/products/${p.coinbase}/candles?granularity=60&start=${new Date((startTs - 60) * 1000).toISOString()}&end=${new Date(endTs * 1000).toISOString()}`, deadline),
+    fetchJsonPatient(["https://data-api.binance.vision", "https://api.binance.com", "https://api.binance.us"].map((h) => `${h}/api/v3/klines?${q}`)),
+    fetchJsonPatient([`https://api.exchange.coinbase.com/products/${p.coinbase}/candles?granularity=60&start=${new Date((startTs - 60) * 1000).toISOString()}&end=${new Date(endTs * 1000).toISOString()}`]),
   ]);
   return { binance: parseBinanceKlines(b), coinbase: parseCoinbaseCandles(c) };
 }
