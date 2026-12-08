@@ -525,7 +525,7 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
 <section id="proof" class="p5">
   <h2>Log</h2>
   <div class="stats">
-    <div><b class="num">127</b><span>tests</span></div>
+    <div><b class="num">128</b><span>tests</span></div>
     <div><b class="num" id="paid-count">0</b><span>paid scans</span></div>
     <div><b class="num" id="wallet-count">0</b><span>different wallets</span></div>
     <div><b class="num">0</b><span>keys held</span></div>
@@ -793,7 +793,7 @@ function perpHtml(d) {
       fact("24h break-even", px(a.allInBreakEven24h), "fees + 24h borrow") +
     "</div>" +
     '<div class="hedge"><h4>Predict pm-AMM tail hedge</h4>' +
-      'Binary "' + esc(pm.marketName) + '" seeded at ' + (pm.seedPriceBps / 100).toFixed(1) + "%" + (pm.seedPriceBps <= 500 && a.touchProbability.h72 < 0.05 ? " (the pm-AMM floor; Foresyte's raw 72h odds are " + pct(a.touchProbability.h72, 1) + ")" : pm.seedPriceBps >= 9500 && a.touchProbability.h72 > 0.95 ? " (the pm-AMM ceiling; Foresyte's raw 72h odds are " + pct(a.touchProbability.h72, 1) + ")" : " (Foresyte's 72h liquidation odds)") + ". $" + esc(pm.amountInUsdc) + " buys " + pm.sharesOut.toFixed(2) + " YES, pays " + pm.payoutMultiple.toFixed(2) + "x if the level is hit. 2% fee included, L<sub>eff</sub> = L<sub>0</sub>&radic;(T&minus;t)" +
+      'Binary "' + esc(pm.marketName) + '" seeded at ' + (pm.seedPriceBps / 100).toFixed(1) + "%" + (pm.seedPriceBps <= 500 && a.touchProbability.h72 < 0.05 ? " (the pm-AMM floor; Foresyte's raw 72h odds are " + pct(a.touchProbability.h72, 1) + ")" : pm.seedPriceBps >= 9500 && a.touchProbability.h72 > 0.95 ? " (the pm-AMM ceiling; Foresyte's raw 72h odds are " + pct(a.touchProbability.h72, 1) + ")" : " (Foresyte's 72h liquidation odds)") + ". $" + esc(pm.amountInUsdc) + " buys " + pm.sharesOut.toFixed(2) + " YES, pays " + pm.payoutMultiple.toFixed(2) + "x if the level is hit." + (pm.fullCover && pm.fullCover.reachable ? " <b>Full cover:</b> $" + pm.fullCover.costUsdc.toFixed(2) + " buys " + Math.round(pm.fullCover.sharesOut) + " YES, enough to pay back your $" + esc(a.collateralUsdc) + " collateral if you are liquidated (" + pct(pm.fullCover.costPctOfCover, 1) + " of it" + (pm.fullCover.costPctOfCover > 0.5 ? ", so insuring this trade costs more than half of what it risks" : "") + ")." : "") + " 2% fee included, L<sub>eff</sub> = L<sub>0</sub>&radic;(T&minus;t)" +
       '<div class="acts"><button class="pill ghost small" type="button" data-pm>Find a live pm-AMM market on Devnet</button></div><div data-pmout></div></div>' +
     '<div class="hedge"><h4>Polymarket hedge, live CLOB book</h4>' +
       (poly ? '<a href="' + esc(poly.link) + '" target="_blank" rel="noopener">' + esc(poly.question) + "</a><br>$" + esc(poly.stakeUsdc) + " on " + esc(poly.outcome) + " fills at " + Number(poly.fillPrice).toFixed(3) + (poly.slippagePct != null ? " (" + pct(poly.slippagePct, 1) + " slippage)" : "") + ", pays " + poly.payoutMultiple.toFixed(2) + "x if hit" + (poly.filled ? "" : ". The book can't take the whole amount")

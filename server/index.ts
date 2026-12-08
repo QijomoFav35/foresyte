@@ -282,7 +282,7 @@ app.get("/api/deep-scan", async (req: WithScan, res) => {
   }
 });
 
-app.get("/api/perp-audit", (req, res) => perpAuditHandler(req, res, recordPaid, decodeSettlement));
+app.get("/api/perp-audit", (req, res) => perpAuditHandler(req, res, recordPaid, decodeSettlement, pushFeed));
 
 // ───────────────────────── Errors + start ─────────────────────────
 

@@ -5,7 +5,7 @@ import {
   buildSplGuardTransactions, decodeApproveCheckedData, encodeApproveChecked, encodeRevoke, associatedTokenAddress, usdcToRaw,
   TOKEN_PROGRAM_ID, USDC_MAINNET, MAX_TX_BYTES, OP_APPROVE_CHECKED, OP_REVOKE,
 } from "../src/lib/splGuard.ts";
-import { effectiveLiquidity, quoteProposedHedge, quoteSwap, rescaleReserves, seededReserves, SWAP_FEE } from "../src/lib/pmAmmHedge.ts";
+import { effectiveLiquidity, fullCoverHedge, quoteProposedHedge, quoteSwap, rescaleReserves, seededReserves, SWAP_FEE } from "../src/lib/pmAmmHedge.ts";
 import { pmAmmMath, web3 } from "../src/lib/solanaDeps.ts";
 
 const require = createRequire(new URL("../server/package.json", import.meta.url));
@@ -111,4 +111,19 @@ test("reserves are rescaled from the last accrual to now, price unchanged, quote
   assert.ok(fresh.sharesOut < stale.sharesOut);
   close(fresh.priceBefore, 0.3, 1e-6);
   assert.equal(rescaleReserves(10, 20, T, now, now).ratio, 1);
+});
+
+test("full cover buys exactly enough YES to pay back the collateral, and costs more than the seed price", () => {
+  for (const bps of [500, 2320, 5000, 8000]) {
+    const f = fullCoverHedge(bps, 500);
+    assert.ok(f.reachable);
+    if (!f.reachable) continue;
+    assert.ok(f.sharesOut >= 500 && f.sharesOut < 500.01, `${bps}: ${f.sharesOut}`);
+    // fee plus price impact: always dearer than buying at the seed probability
+    assert.ok(f.costPctOfCover > bps / 10_000, `${bps}`);
+    assert.ok(f.costUsdc < 500);
+  }
+  // rarer liquidation, cheaper cover
+  const rare = fullCoverHedge(800, 500), common = fullCoverHedge(6000, 500);
+  assert.ok(rare.reachable && common.reachable && rare.costUsdc < common.costUsdc);
 });

@@ -2,7 +2,7 @@
 
 Know if a trade is a trap before you place it.
 
-Live: **[foresyte.onrender.com](https://foresyte.onrender.com)** · Solana Perps & Prediction Markets Hackathon entry (Main Track + Best use of the pm-AMM by PREDICT) · 127 tests (unit, property, route and MCP)
+Live: **[foresyte.onrender.com](https://foresyte.onrender.com)** · Solana Perps & Prediction Markets Hackathon entry (Main Track + Best use of the pm-AMM by PREDICT) · 128 tests (unit, property, route and MCP)
 
 Foresyte is a pre-trade firewall for Solana perps on Jupiter and for Polymarket. Type `SOL 15x long $500`, paste a Solana wallet, or paste a Polymarket link. Foresyte reads live data and answers ALLOW, CAUTION or TRAP, with the dollar fix. A trader can then sign a non-custodial SPL margin guard or a Predict pm-AMM hedge from Solflare or Phantom, and an agent can watch the wallet and get an ALERT before liquidation creeps in.
 
@@ -50,6 +50,7 @@ Judges: only the first table is new work.
 | Fail-closed price guard: Binance book and Coinbase spot must agree with each other and with Jupiter within 100 bps, and be under 60 s old, or the verdict is TRAP | `src/lib/oracle.ts` | `test/perp.test.ts` |
 | SPL margin guard: `ApproveChecked` (opcode 13, USDC 6 decimals, exact u64 cap) lets the user's own keeper or agent wallet move at most the cap; `Revoke` (opcode 5) removes it on-chain. Plain SPL Token program, no custom program | `src/lib/splGuard.ts` | `test/solana.test.ts` checks the bytes against `@solana/spl-token` |
 | Predict pm-AMM hedge (`GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`): a binary seeded at Foresyte's liquidation odds (`initialPriceBps`), quoted with `L_eff = L0·sqrt(T−t)` and the 2% fee on the USDC leg; unsigned `ix.swap` with idempotent YES and NO ATAs for Solflare or Phantom | `src/lib/pmAmmHedge.ts` | `test/solana.test.ts` checks the quote against `@pm-amm/sdk/math` |
+| Full-cover hedge sizing: the USDC to spend on the pm-AMM so the YES payout repays the collateral a liquidation would take, found by binary search on the curve with the 2% fee; above 50% of collateral, Foresyte says insuring the trade costs more than half of what it risks | `src/lib/pmAmmHedge.ts` (`fullCoverHedge`) | `test/solana.test.ts` |
 | Polymarket barrier hedge: finds a live crypto price-barrier market near the liquidation price and walks its real CLOB book with the existing `walkAsks` engine; returns nothing when no market matches | `src/lib/crossHedge.ts` | `test/perp.test.ts` |
 | Web routes: `/api/perp-check`, `/api/perp-wallet/:address`, `/api/perp-guard-tx`, `/api/pm-amm/quote`, `/api/pm-amm/markets`, `/api/pm-amm/build-swap`, `/api/watch`, `/api/watch/:id/check`, and the paid `/api/perp-audit` (x402, $0.10 USDC on Solana) | `server/perp.ts` | `server/scripts/verify-all.ts` |
 | Agent watchlist: register a wallet and a buffer floor; the server checks every armed wallet every 5 minutes and POSTs to its https webhook on ALERT; the check URL also answers ALERT or OK | `server/perp.ts`, `server/store.ts` | `test/perp.test.ts` (alert math) |
@@ -62,7 +63,7 @@ Judges: only the first table is new work.
 
 **Built before (PayBox × MoonPay hackathon, Nov 2026)**
 
-The Polymarket trap check, the $0.10 deep scan over x402, the request codes, the paid-scan log and the six PayBox tools listed further down. 61 of the 127 tests cover this part.
+The Polymarket trap check, the $0.10 deep scan over x402, the request codes, the paid-scan log and the six PayBox tools listed further down. 61 of the 128 tests cover this part.
 
 ## What works today and what is not claimed
 
@@ -84,7 +85,7 @@ The firewall reads Jupiter Perps on Solana Mainnet. The guard is one SPL Token i
 
 ```
 pnpm install && (cd server && npm install)
-node --test test/*.test.ts          # 127 tests: unit, property (thousands of random trades), route integration, MCP smoke (run pnpm build first)
+node --test test/*.test.ts          # 128 tests: unit, property (thousands of random trades), route integration, MCP smoke (run pnpm build first)
 cd server && npm run prove          # 5 on-chain steps on Devnet (needs the operator wallet from scripts/devnet-hedge-market.ts)
 cd server && npx tsx scripts/verify-all.ts https://foresyte.onrender.com
 ```
@@ -131,7 +132,7 @@ The safe top-up is the USDC that brings the 72h distance to 1.5 times the range.
 | Every paid Full Audit, with its onchain payment (Solscan or BaseScan) | the **Log** on the site, or [`/api/proof`](https://foresyte.onrender.com/api/proof) |
 | The paywall answers with a real x402 challenge (Solana first, Base second, 0.10 USDC) | `curl -i "https://foresyte.onrender.com/api/deep-scan?market=<polymarket link>"` |
 | No charge when a scan can't run: the server returns an error and the payment is never settled | [`server/index.ts`](server/index.ts), the guard before the paywall and the paid handler |
-| The trap math, on saved order books and rules | `pnpm unit` (127 tests, 61 for this part) |
+| The trap math, on saved order books and rules | `pnpm unit` (128 tests, 61 for this part) |
 
 ## The two traps
 

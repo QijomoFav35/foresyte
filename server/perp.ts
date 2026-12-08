@@ -233,6 +233,7 @@ export async function perpAuditHandler(
   res: express.Response,
   recordPaid: (e: { at: string; market: string; verdict: string; txHash: string | null; payer: string | null; network: string | null }) => Promise<void>,
   decodeSettlement: (h: unknown) => { transaction?: string; payer?: string; network?: string } | null,
+  pushFeed?: (i: FeedItem) => Promise<void>,
 ) {
   if (!req.header("payment-signature") && !req.header("x-payment")) return res.status(402).json({ error: "Payment required" });
   try {
@@ -243,6 +244,7 @@ export async function perpAuditHandler(
     res.on("finish", () => {
       if (res.statusCode >= 400) return;
       const s = decodeSettlement(res.getHeader("payment-response") ?? res.getHeader("x-payment-response"));
+      void pushFeed?.(feedItem(check, "paid")).catch(() => {});
       void recordPaid({ at: new Date().toISOString(), market: `Jupiter Perps ${input.asset} ${input.side} ${input.leverage}x $${input.collateralUsdc}`, verdict: decision, txHash: s?.transaction ?? null, payer: s?.payer ?? null, network: s?.network ?? null }).catch(() => {});
     });
     res.json({

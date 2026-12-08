@@ -6,7 +6,7 @@ import { fetchJupiterMarket, fetchJupiterWalletPositions, type WalletPosition } 
 import { fetchOracle, type OracleReading } from "./oracle.ts";
 import { assessPerpWickRisk, formatStrikeMarketName, SWING_MULTIPLE, type PerpAssessment, type Side, type Verdict } from "./perpRisk.ts";
 import { findCrossMarketHedge, type CrossHedge } from "./crossHedge.ts";
-import { PM_AMM_PROGRAM_ID, quoteProposedHedge } from "./pmAmmHedge.ts";
+import { fullCoverHedge, PM_AMM_PROGRAM_ID, quoteProposedHedge } from "./pmAmmHedge.ts";
 
 export type PerpCheck = {
   verdict: Verdict;
@@ -15,7 +15,7 @@ export type PerpCheck = {
   oracle: OracleReading;
   hedges: {
     polymarket: CrossHedge | null;
-    pmAmm: ReturnType<typeof quoteProposedHedge> & { programId: string; marketName: string; strike: number };
+    pmAmm: ReturnType<typeof quoteProposedHedge> & { programId: string; marketName: string; strike: number; fullCover: ReturnType<typeof fullCoverHedge> };
   };
   source: { jupiter: string; venues: string[] };
   checkedAt: string;
@@ -49,7 +49,7 @@ export async function runPerpCheck(input: { asset: string; side: Side; collatera
     oracle,
     hedges: {
       polymarket,
-      pmAmm: { ...pm, programId: PM_AMM_PROGRAM_ID, marketName: formatStrikeMarketName(asset, input.side, a.hedgeStrike, endTs), strike: a.hedgeStrike },
+      pmAmm: { ...pm, programId: PM_AMM_PROGRAM_ID, marketName: formatStrikeMarketName(asset, input.side, a.hedgeStrike, endTs), strike: a.hedgeStrike, fullCover: fullCoverHedge(a.initialPriceBps, a.collateralUsdc) },
     },
     source: { jupiter: "perps-api.jup.ag (Solana Mainnet)", venues: ["Binance book", "Coinbase spot"] },
     checkedAt: new Date().toISOString(),

@@ -43,7 +43,7 @@ export function perpSummary(r: any): string {
     `Price guard: ${r.oracle.reason}`,
   ];
   const pm = r.hedges?.pmAmm;
-  if (pm) lines.push(`Predict pm-AMM hedge: "${pm.marketName}" seeded at ${(pm.seedPriceBps / 100).toFixed(1)}%. ${usd(pm.amountInUsdc)} buys ${pm.sharesOut.toFixed(2)} YES (pays ${pm.payoutMultiple.toFixed(2)}x if hit, 2% fee included).`);
+  if (pm) lines.push(`Predict pm-AMM hedge: "${pm.marketName}" seeded at ${(pm.seedPriceBps / 100).toFixed(1)}%. ${usd(pm.amountInUsdc)} buys ${pm.sharesOut.toFixed(2)} YES (pays ${pm.payoutMultiple.toFixed(2)}x if hit, 2% fee included).${pm.fullCover?.reachable ? ` Full cover: ${usd(pm.fullCover.costUsdc)} buys ${Math.round(pm.fullCover.sharesOut)} YES, enough to repay the collateral if liquidated.` : ""}`);
   const poly = r.hedges?.polymarket;
   lines.push(poly ? `Polymarket hedge: "${poly.question}" ${usd(poly.stakeUsdc)} fills at ${poly.fillPrice?.toFixed(3)} on the live book, pays ${poly.payoutMultiple.toFixed(2)}x. ${poly.link}` : "Polymarket hedge: no liquid price-barrier market matches this level right now.");
   lines.push("", "Information only, not financial advice. Foresyte never places trades or holds funds.");

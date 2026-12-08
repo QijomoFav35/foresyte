@@ -97,6 +97,22 @@ export function quoteProposedHedge(initialPriceBps: number, hedgeUsdc: number, d
   return { ...q, seedPriceBps: initialPriceBps, depositUsdc, durationSecs };
 }
 
+// Full cover: the USDC to spend so the YES payout equals what a liquidation loses (the collateral).
+// Each YES pays $1 if the level is hit, so the target is `coverUsdc` YES shares. Binary search on the curve,
+// 2% fee included. The pool is assumed to hold `depositUsdc` of liquidity (default: twice the cover).
+export function fullCoverHedge(initialPriceBps: number, coverUsdc: number, depositUsdc = Math.max(250, coverUsdc * 2), durationSecs = 72 * 3600) {
+  if (!(coverUsdc > 0)) throw new Error("cover must be positive");
+  const quote = (usdc: number) => quoteProposedHedge(initialPriceBps, usdc, depositUsdc, durationSecs);
+  let lo = 0, hi = coverUsdc; // spending the whole cover always buys at least that many shares at any price below $1
+  if (quote(hi).sharesOut < coverUsdc) return { reachable: false as const, coverUsdc, depositUsdc, maxSharesForCover: quote(hi).sharesOut };
+  for (let i = 0; i < 60; i++) {
+    const mid = (lo + hi) / 2;
+    if (quote(mid).sharesOut >= coverUsdc) hi = mid; else lo = mid;
+  }
+  const q = quote(hi);
+  return { reachable: true as const, coverUsdc, depositUsdc, costUsdc: hi, sharesOut: q.sharesOut, avgPrice: q.avgPrice, costPctOfCover: hi / coverUsdc, priceBefore: q.priceBefore, priceAfter: q.priceAfter };
+}
+
 // ---------- chain (devnet by default; same program id on mainnet) ----------
 
 function client(network: "devnet" | "mainnet") {
