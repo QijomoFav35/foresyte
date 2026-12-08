@@ -49,10 +49,22 @@ export function evaluateOracleGuard(
   return { ...base, mid, confBps, vsJupiterBps, guardPassed, reason };
 }
 
+// api.binance.com refuses US-hosted servers (HTTP 451). data-api.binance.vision is Binance's public
+// market-data host and is not geo-blocked; the others are fallbacks.
+const BINANCE_HOSTS = ["https://data-api.binance.vision", "https://api.binance.com", "https://api.binance.us"];
+async function binanceBook(symbol: string, deadline: Deadline): Promise<unknown> {
+  let last: unknown;
+  for (const host of BINANCE_HOSTS) {
+    if (!deadline.hasTimeFor(400)) break;
+    try { return await getJson(`${host}/api/v3/ticker/bookTicker?symbol=${symbol}`, deadline); } catch (e) { last = e; }
+  }
+  throw last ?? new Error("Binance did not answer.");
+}
+
 export async function fetchOracle(asset: string, jupiterPrice: number | null, deadline: Deadline): Promise<OracleReading> {
   const at = Date.now();
   const [b, c] = await Promise.allSettled([
-    getJson(`https://api.binance.com/api/v3/ticker/bookTicker?symbol=${BINANCE[asset]}`, deadline),
+    binanceBook(BINANCE[asset]!, deadline),
     getJson(`https://api.coinbase.com/v2/prices/${COINBASE[asset]}/spot`, deadline),
   ]);
   const bj = b.status === "fulfilled" ? (b.value as { bidPrice?: string; askPrice?: string }) : null;
