@@ -98,7 +98,7 @@ function sendError(res: express.Response, error: unknown) {
 
 const manifest = () => ({
   name: "Foresyte",
-  tagline: "Know if a Polymarket contract is a trap before you buy it.",
+  tagline: "Know if a trade is a trap before you place it: Jupiter Perps on Solana and Polymarket, with SPL margin guards, Predict pm-AMM hedges and agent alerts.",
   network: CHAIN_NAME,
   endpoints: {
     check: { method: "GET", url: `${PUBLIC_URL}/api/check?market=<polymarket link>&outcome=<Yes|No|...>&stake=<usd>`, price: "free" },
@@ -115,7 +115,7 @@ const manifest = () => ({
     perpAudit: { method: "GET", url: `${PUBLIC_URL}/api/perp-audit?asset=SOL&side=LONG&collateral=500&leverage=15`, price: SCAN_PRICE, payment: "x402" },
   },
   agentInstructions:
-    "Call /api/check for a free verdict. For the full deep scan (exit ladder, largest size that can still exit, deadline window, risk read), call /api/deep-scan with x402. Show the person the 'report' field exactly as written.",
+    "Solana perps: call /api/perp-check (asset SOL|BTC|ETH, side LONG|SHORT, collateral, leverage) for a free ALLOW / CAUTION / TRAP verdict with the liquidation price now, after 24h and after 72h of borrow, today's swing, the safe top-up and leverage cap, and Polymarket and Predict pm-AMM hedges. Call /api/perp-wallet/<solana wallet> to scan open Jupiter Perps positions. POST /api/perp-guard-tx returns unsigned SPL ApproveChecked + Revoke transactions for the user's wallet to sign. GET /api/pm-amm/markets lists open pm-AMM markets; POST /api/pm-amm/build-swap returns an unsigned hedge swap. POST /api/watch arms a wallet alert with an optional https webhook. Bots that want one paid verdict call /api/perp-audit over x402 ($0.10 USDC on Solana) and read 'decision'. Polymarket: /api/check for a free verdict, /api/deep-scan over x402 for the full audit; show the 'report' field exactly as written. Foresyte never holds keys or funds; every transaction is unsigned.",
 });
 
 app.get("/", (req, res) => {

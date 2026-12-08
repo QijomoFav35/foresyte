@@ -12,6 +12,8 @@ import { randomBytes } from "node:crypto";
 import type express from "express";
 import { runPerpCheck, scanWallet } from "../src/lib/perpCheck.ts";
 import { buildSplGuardTransactions, latestBlockhash } from "../src/lib/splGuard.ts";
+import { web3 } from "../src/lib/solanaDeps.ts";
+import { existsSync, readFileSync } from "node:fs";
 import { buildSwapTransaction, fetchFeaturedMarkets, listOpenMarkets, PM_AMM_PROGRAM_ID, quoteProposedHedge } from "../src/lib/pmAmmHedge.ts";
 import type { Side } from "../src/lib/perpRisk.ts";
 import type { Watch } from "./store.ts";
@@ -104,12 +106,24 @@ export function perpRoutes(app: express.Express, freeLimit: Mw, deps: { getWatch
     try {
       const b = req.body ?? {};
       const network = b.network === "devnet" ? "devnet" : "mainnet";
+      // Inspect mode: no wallet needed. Fresh random addresses stand in for owner and delegate.
+      if (b.inspect === true) {
+        if (!SOL_ADDR.test(String(b.owner ?? ""))) b.owner = web3.Keypair.generate().publicKey.toBase58();
+        if (!SOL_ADDR.test(String(b.delegate ?? ""))) b.delegate = web3.Keypair.generate().publicKey.toBase58();
+      }
       if (!SOL_ADDR.test(String(b.owner ?? ""))) throw new BadInput("owner must be a Solana wallet address.");
       if (!SOL_ADDR.test(String(b.delegate ?? ""))) throw new BadInput("delegate must be a Solana wallet address (your keeper or agent wallet).");
       const recentBlockhash = await latestBlockhash(network);
       const mint = network === "devnet" ? DEVNET_TEST_USDC : undefined;
       res.json(buildSplGuardTransactions({ owner: b.owner, delegate: b.delegate, capUsdc: Number(b.capUsdc), network, recentBlockhash, mint }));
     } catch (e) { fail(res, e); }
+  });
+
+  // On-chain receipts written by scripts/prove-devnet.ts (Devnet transactions, no keys)
+  app.get("/api/proof-devnet", (_req, res) => {
+    const f = new URL("./proof-devnet.json", import.meta.url).pathname;
+    if (!existsSync(f)) return res.json({ receipts: [], note: "Run: cd server && npm run prove" });
+    try { res.json(JSON.parse(readFileSync(f, "utf8"))); } catch { res.json({ receipts: [] }); }
   });
 
   app.post("/api/pm-amm/quote", freeLimit, (req, res) => {

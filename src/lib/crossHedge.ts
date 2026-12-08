@@ -30,6 +30,13 @@ export function classifyBarrierMarket(question: string): "down" | "up" | null {
   return null;
 }
 
+export const MIN_HEDGE_FILL = 0.02;
+export const MAX_HEDGE_SLIPPAGE = 0.25;
+export function isLiquidHedge(avgPrice: number | null, bestAsk: number): boolean {
+  if (avgPrice === null || !(avgPrice >= MIN_HEDGE_FILL) || !(bestAsk > 0)) return false;
+  return (avgPrice - bestAsk) / bestAsk <= MAX_HEDGE_SLIPPAGE;
+}
+
 export type CrossHedge = {
   venue: "Polymarket";
   question: string;
@@ -72,6 +79,8 @@ export async function findCrossMarketHedge(asset: string, side: Side, liqPrice: 
     const fill = walkAsks(book.asks, stakeUsdc);
     if (fill.shares <= 0) continue;
     const best = Math.min(...book.asks.map((l) => l.price));
+    // A dust book is not a hedge: skip fills under 2 cents or more than 25% worse than the best ask
+    if (!isLiquidHedge(fill.avgPrice, best)) continue;
     return {
       venue: "Polymarket",
       question: c.m.question,

@@ -171,7 +171,7 @@ footer .legal{display:block;margin-top:10px;font-size:12.5px;line-height:1.6;max
 .composer{border-top:1px solid var(--line);padding:12px;display:grid;gap:10px;background:var(--panel)}
 .ask{display:flex;align-items:flex-end;gap:8px;background:var(--raised);border:1px solid #3a3a3a;border-radius:22px;padding:8px 8px 8px 16px;transition:border-color .12s}
 .ask:focus-within{border-color:var(--blue)}
-.ask textarea{flex:1;min-width:0;background:transparent;border:0;outline:none;resize:none;color:#fff;font:500 16px/1.45 Montserrat,sans-serif;padding:7px 0;max-height:160px}
+.ask textarea{flex:1;min-width:0;background:transparent;border:0;outline:none;resize:none;color:#fff;font:500 16px/1.45 Montserrat,sans-serif;padding:7px 0;max-height:160px;overflow-y:hidden}
 .ask textarea::placeholder{color:#8a8a8a}
 .send{flex:none;width:42px;height:42px;border-radius:50%;border:0;background:var(--blue);color:#fff;display:grid;place-items:center;cursor:pointer;transition:background .12s}
 .send:hover{background:#2f5ef0}.send:disabled{opacity:.5;cursor:wait}
@@ -389,16 +389,16 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
       <div class="line bot"><span class="av" aria-hidden="true">${seal(22, "av")}</span><div class="stack"><span class="who"><b>Foresyte</b></span>
         <div class="msg bot">Tell me the trade before you place it. I read it live and say if it's a trap</div>
         <div class="msg bot">Three things I take
-          <ul class="checks"><li>A Solana perp, like <b>SOL 15x long $500</b>, checked against Jupiter's live price, fees, borrow rate and today's swing</li><li>A Solana wallet address, to scan its open Jupiter Perps positions</li><li>A Polymarket link with an amount, for the book and rules check</li></ul>
+          <ul class="checks"><li>A Solana perp, like <b>SOL 25x long $500</b>, checked against Jupiter's live price, fees, borrow rate and today's swing</li><li>A Solana wallet address, to scan its open Jupiter Perps positions</li><li>A Polymarket link with an amount, for the book and rules check</li></ul>
           <p class="disc">Analysis only, not financial advice</p>
         </div>
-        <div class="quick"><button type="button" data-send="SOL 15x long $500">SOL 15x long $500</button><button type="button" data-send="BTC 20x short $1000">BTC 20x short $1000</button><button type="button" data-send="ETH 5x long $250">ETH 5x long $250</button></div>
+        <div class="quick"><button type="button" data-send="SOL 25x long $500">SOL 25x long $500</button><button type="button" data-send="BTC 20x short $1000">BTC 20x short $1000</button><button type="button" data-send="ETH 5x long $250">ETH 5x long $250</button></div>
       </div></div>
     </div>
     <form class="composer" id="check" autocomplete="off">
       <div class="ask">
         <label class="sr" for="q">Ask Foresyte</label>
-        <textarea id="q" name="q" rows="2" required placeholder="SOL 15x long $500, a Solana wallet, or a Polymarket link + $50 on Yes"></textarea>
+        <textarea id="q" name="q" rows="2" required placeholder="SOL 25x long $500, a wallet, or a Polymarket link"></textarea>
         <button class="send" id="go" type="submit" aria-label="Check it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7"/></svg></button>
       </div>
     </form>
@@ -410,10 +410,10 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
 <section id="how" class="p1">
   <h2>How it works</h2>
   <ol class="steps">
-    <li><b>Paste a link</b><span>Any Polymarket market, plus your amount</span></li>
-    <li><b>Get the verdict</b><span>Trap, careful or safe, free</span></li>
-    <li><b>Full audit</b><span>Grab a code for the ${price} Full Audit</span></li>
-    <li><b>Approve in PayBox</b><span>Your full plan lands in the chat</span></li>
+    <li><b>Say the trade</b><span>SOL 25x long $500, a Solana wallet, or a Polymarket link with an amount</span></li>
+    <li><b>Get the verdict</b><span>Jupiter's live price, fees and borrow rate against today's swing, free</span></li>
+    <li><b>Take the fix</b><span>Top up, cut leverage, sign an SPL margin guard or buy a pm-AMM hedge</span></li>
+    <li><b>Let your agent watch</b><span>Arm a wallet alert, or have bots pay ${price} per verdict over x402</span></li>
   </ol>
 </section>
 
@@ -484,16 +484,16 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
     <div class="grid2">
     <div class="tcol"><h2>Try Free</h2>
     <div class="card tier">
-      <h3>Quick check</h3>
+      <h3>Perp and market check</h3>
       <p class="cost num">Free</p>
-      <ul><li>Trap, careful, or safe at your amount</li><li>What you'd get back if you sold now</li><li>The rules trap and the deadline</li><li>One clear next step</li></ul>
+      <ul><li>ALLOW, CAUTION or TRAP for a Jupiter perp</li><li>Liquidation now, after 24h and after 72h of borrow</li><li>The USDC top-up or leverage cap that fixes it</li><li>Polymarket trap, careful or safe at your amount</li></ul>
     </div>
     </div>
     <div class="tcol"><h2>Full Audit</h2>
     <div class="card tier paid">
-      <h3>Unlocked in PayBox</h3>
+      <h3>Paid over x402</h3>
       <p class="cost num">${price}</p>
-      <ul><li>The largest size that can still exit</li><li>When the 3-day deadline window opens</li><li>The other side of the market</li><li>A step-by-step plan</li></ul>
+      <ul><li>Perp firewall for bots: one ALLOW / CAUTION / TRAP decision with the full ladder and hedges</li><li>Polymarket Full Audit: the largest size that can still exit and the deadline window</li><li>Paid by an agent from its own wallet or approved in PayBox</li></ul>
     </div>
     </div>
   </div>
@@ -501,15 +501,15 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
 </section>
 
 <section id="compare" class="p4">
-  <h2>The unwritten rules</h2>
+  <h2>What gets checked</h2>
   <div class="scroll"><table class="compare">
-    <thead><tr><th scope="col"><span class="sr">Question</span></th><th scope="col">Polymarket app</th><th scope="col">Foresyte</th></tr></thead>
+    <thead><tr><th scope="col"><span class="sr">Check</span></th><th scope="col">Solana perp (Jupiter)</th><th scope="col">Prediction market</th></tr></thead>
     <tbody>
-      <tr><td>Real price at your amount</td><td class="n">Do the math yourself</td><td class="y">In dollars</td></tr>
-      <tr><td>Can you sell before it ends?</td><td class="n">Not shown</td><td class="y">Checked first</td></tr>
-      <tr><td>Decided by event or by report?</td><td class="n">In the fine print</td><td class="y">Flagged</td></tr>
-      <tr><td>Deadline risk window</td><td class="n">Not shown</td><td class="y">Flagged with the date</td></tr>
-      <tr><td>Inside your AI agent</td><td class="n">No</td><td class="y">Yes</td></tr>
+      <tr><td>Where you lose everything</td><td class="y">Liquidation now, after 24h and 72h of borrow</td><td class="y">What you get back selling now</td></tr>
+      <tr><td>Can a normal day hurt you?</td><td class="y">Buffer against today's high-to-low swing</td><td class="y">Buyers left near the price at your size</td></tr>
+      <tr><td>Is the price real?</td><td class="y">Binance and Coinbase within 1%, or TRAP</td><td class="y">Real fill price from the order book</td></tr>
+      <tr><td>The fix</td><td class="y">USDC top-up, leverage cap, SPL guard, pm-AMM hedge</td><td class="y">Size that can still exit, deadline window</td></tr>
+      <tr><td>Inside your AI agent</td><td class="y">MCP tools, wallet alerts, x402 verdict</td><td class="y">MCP tools, x402 Full Audit</td></tr>
     </tbody>
   </table></div>
 </section>
@@ -522,6 +522,8 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
     <div><b class="num" id="wallet-count">0</b><span>different wallets</span></div>
     <div><b class="num">0</b><span>keys held</span></div>
   </div>
+  <h3 style="margin-top:28px;font-size:20px">On-chain receipts, Solana Devnet</h3>
+  <div class="card ledger" id="receipts"><p class="empty">Receipts appear here after <code>npm run prove</code>: SPL ApproveChecked, a delegate pull, Revoke, the revoked delegate refused, and a pm-AMM hedge swap</p></div>
   <div class="card ledger" id="ledger"><p class="empty">No paid scans yet, each one shows up here with its ${chain} transaction</p></div>
   <h3 style="margin-top:36px;font-size:20px">Built before vs built during the hackathon</h3>
   <div class="scroll"><table class="truth">
@@ -723,11 +725,16 @@ $("check").addEventListener("submit", async (e) => {
   const f = fields();
   if (!f.text) return;
   const perp = parsePerp(f.text);
+  if (!perp && /\\b\\d+(?:[.]\\d+)?\\s*x\\b/i.test(f.text) && /\\b(long|short)\\b/i.test(f.text)) {
+    add("me", esc(f.text)); $("q").value = "";
+    add("bot", '<p class="err">Jupiter Perps lists SOL, BTC and ETH. Try SOL 25x long $500</p>');
+    return;
+  }
   const solWallet = !/https?:/i.test(f.text) && (f.text.match(/\\b[1-9A-HJ-NP-Za-km-z]{32,44}\\b/) || [])[0];
   if (perp || solWallet) { add("me", esc(f.text)); $("q").value = ""; if (perp) runPerp(perp); else runWallet(solWallet); return; }
   add("me", esc(f.text.replace(f.market, "").trim() || "Is this a trap?") + (f.market ? "<small>" + esc(shortLink(f.market)) + "</small>" : ""));
   $("q").value = "";
-  if (!f.market) { showError({ error: "Try a perp like SOL 15x long $500, a Solana wallet address, or a Polymarket link" }); return; }
+  if (!f.market) { showError({ error: "Try a perp like SOL 25x long $500, a Solana wallet address, or a Polymarket link" }); return; }
   const wait = typing();
   $("go").disabled = true;
   try {
@@ -776,14 +783,15 @@ function perpHtml(d) {
       fact("24h break-even", px(a.allInBreakEven24h), "fees + 24h borrow") +
     "</div>" +
     '<div class="hedge"><h4>Predict pm-AMM tail hedge</h4>' +
-      'Binary "' + esc(pm.marketName) + '" seeded at ' + (pm.seedPriceBps / 100).toFixed(1) + "% (Foresyte's liquidation odds). $" + esc(pm.amountInUsdc) + " buys " + pm.sharesOut.toFixed(2) + " YES, pays " + pm.payoutMultiple.toFixed(2) + "x if the level is hit. 2% fee included, L<sub>eff</sub> = L<sub>0</sub>&radic;(T&minus;t)" +
+      'Binary "' + esc(pm.marketName) + '" seeded at ' + (pm.seedPriceBps / 100).toFixed(1) + "%" + (pm.seedPriceBps <= 500 && a.touchProbability.h72 < 0.05 ? " (the pm-AMM floor; Foresyte's raw 72h odds are " + pct(a.touchProbability.h72, 1) + ")" : pm.seedPriceBps >= 9500 && a.touchProbability.h72 > 0.95 ? " (the pm-AMM ceiling; Foresyte's raw 72h odds are " + pct(a.touchProbability.h72, 1) + ")" : " (Foresyte's 72h liquidation odds)") + ". $" + esc(pm.amountInUsdc) + " buys " + pm.sharesOut.toFixed(2) + " YES, pays " + pm.payoutMultiple.toFixed(2) + "x if the level is hit. 2% fee included, L<sub>eff</sub> = L<sub>0</sub>&radic;(T&minus;t)" +
       '<div class="acts"><button class="pill ghost small" type="button" data-pm>Find a live pm-AMM market on Devnet</button></div><div data-pmout></div></div>' +
     '<div class="hedge"><h4>Polymarket hedge, live CLOB book</h4>' +
       (poly ? '<a href="' + esc(poly.link) + '" target="_blank" rel="noopener">' + esc(poly.question) + "</a><br>$" + esc(poly.stakeUsdc) + " on " + esc(poly.outcome) + " fills at " + Number(poly.fillPrice).toFixed(3) + (poly.slippagePct != null ? " (" + pct(poly.slippagePct, 1) + " slippage)" : "") + ", pays " + poly.payoutMultiple.toFixed(2) + "x if hit" + (poly.filled ? "" : ". The book can't take the whole amount")
         : "No liquid Polymarket price-barrier market matches this level right now, so none is shown") + "</div>" +
     '<div class="hedge"><h4>SPL margin guard</h4>Let your own keeper or agent wallet move up to <b>$' + Math.max(top, 10) + "</b> USDC, nothing more. Revoke any time, on-chain." +
-      '<div class="acts"><select data-net aria-label="Network"><option value="mainnet">Mainnet USDC</option><option value="devnet">Devnet test USDC</option></select><input data-delegate placeholder="Keeper or agent wallet (delegate)" aria-label="Delegate wallet"><button class="pill blue small" type="button" data-guard="' + Math.max(top, 10) + '">Sign SPL margin guard</button><button class="pill ghost small" type="button" data-revoke>1-tap SPL Revoke</button></div><div data-guardout></div></div>' +
-    '<div class="acts"><button class="pill ghost small" type="button" data-watch>Arm agent watchlist alert</button></div><div data-watchout></div>' +
+      '<div class="acts"><select data-net aria-label="Network"><option value="mainnet">Mainnet USDC</option><option value="devnet">Devnet test USDC</option></select><input data-delegate placeholder="Delegate wallet" aria-label="Delegate wallet"><button class="pill blue small" type="button" data-guard="' + Math.max(top, 10) + '">Sign SPL margin guard</button><button class="pill ghost small" type="button" data-revoke>1-tap SPL Revoke</button><button class="pill ghost small" type="button" data-inspect>Inspect bytes, no wallet</button></div><div data-guardout></div></div>' +
+    '<div class="hedge"><h4>Agent watchlist</h4>Foresyte checks the wallet every 5 minutes and pings your webhook if a position gets close to liquidation' +
+      '<div class="acts"><input data-watchwallet placeholder="Solana wallet (or connect)" aria-label="Wallet to watch"><input data-watchhook placeholder="https webhook (optional)" aria-label="Webhook URL"><button class="pill ghost small" type="button" data-watch>Arm alert</button></div><div data-watchout></div></div>' +
     '<p class="meta">Live from ' + esc(d.source.jupiter) + ", price guard: " + esc(d.oracle.reason) + "<br>Checked " + new Date(d.checkedAt).toLocaleTimeString() + ". Not financial advice</p>";
 }
 
@@ -826,6 +834,16 @@ function wirePerp(el, d) {
     } catch (err) { out.innerHTML += '<p class="err">' + esc(err.message) + "</p>"; }
     btn.disabled = false;
   });
+  el.querySelector("[data-inspect]").addEventListener("click", async (e) => {
+    const out = el.querySelector("[data-guardout]"), btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const delegate = el.querySelector("[data-delegate]").value.trim();
+      const g = await api("/api/perp-guard-tx", { inspect: true, owner: wallet ? wallet.publicKey : "", delegate, capUsdc: Number(el.querySelector("[data-guard]").dataset.guard), network: el.querySelector("[data-net]").value });
+      out.innerHTML = inspector(g).replace("<details", "<details open") + '<p class="meta">Unsigned transactions built on a live blockhash' + (wallet ? "" : ", with random addresses standing in for your wallet and the delegate") + "</p>";
+    } catch (err) { out.innerHTML = '<p class="err">' + esc(err.message) + "</p>"; }
+    btn.disabled = false;
+  });
   el.querySelector("[data-revoke]").addEventListener("click", async (e) => {
     const out = el.querySelector("[data-guardout]"), btn = e.currentTarget;
     btn.disabled = true;
@@ -842,9 +860,12 @@ function wirePerp(el, d) {
   el.querySelector("[data-watch]").addEventListener("click", async (e) => {
     const out = el.querySelector("[data-watchout]");
     try {
-      const w = await ensureWallet();
-      const r = await api("/api/watch", { wallet: w.publicKey, minBufferPct: Math.max(2, Math.round(a.range24hPct * 100)) });
-      out.innerHTML = '<p class="meta">Watch armed for ' + esc(w.publicKey.slice(0, 4) + "…" + w.publicKey.slice(-4)) + " at a " + r.minBufferPct + "% buffer floor. Your agent polls:<br><code>" + esc(r.checkUrl) + "</code></p>";
+      const typed = el.querySelector("[data-watchwallet]").value.trim();
+      const addr = typed || (wallet ? wallet.publicKey : "");
+      if (!addr) throw new Error("Paste a Solana wallet address or connect a wallet");
+      const hook = el.querySelector("[data-watchhook]").value.trim();
+      const r = await api("/api/watch", { wallet: addr, minBufferPct: Math.max(2, Math.round(a.range24hPct * 100)), webhookUrl: hook || undefined });
+      out.innerHTML = '<p class="meta ok-l">Watch armed for ' + esc(addr.slice(0, 4) + "…" + addr.slice(-4)) + " at a " + r.minBufferPct + "% buffer floor.</p><p class=\\"meta\\">" + esc(r.note) + "<br><code>" + esc(r.checkUrl) + "</code></p>";
     } catch (err) { out.innerHTML = '<p class="err">' + esc(err.message) + "</p>"; }
   });
   el.querySelector("[data-pm]").addEventListener("click", async (e) => {
@@ -889,7 +910,7 @@ async function runWallet(addr) {
     const d = await api("/api/perp-wallet/" + encodeURIComponent(addr));
     wait.className = "msg bot";
     wait.innerHTML = d.rows.length === 0
-      ? "<p>No open Jupiter Perps positions for <code>" + esc(addr.slice(0, 4) + "…" + addr.slice(-4)) + "</code></p><p class=\\"next\\">Try a trade instead, like SOL 15x long $500</p>"
+      ? "<p>No open Jupiter Perps positions for <code>" + esc(addr.slice(0, 4) + "…" + addr.slice(-4)) + "</code></p><p class=\\"next\\">Try a trade instead, like SOL 25x long $500</p>"
       : '<p class="tag-l">' + d.count + " open Jupiter Perps position" + (d.count === 1 ? "" : "s") + "</p>" +
         '<p class="verdict ' + (d.alerts ? "TRAP" : "ALLOW") + '">' + (d.alerts ? d.alerts + " need attention." : "All clear of today's swing.") + "</p>" +
         '<div class="facts">' + d.rows.map((r) => fact(r.position.asset + " " + r.position.side + " " + r.position.leverage.toFixed(1) + "x", pct(r.distanceToLiqPct) + " to liq", (r.alert ? '<span class="bad-l">ALERT</span> ' : "") + "72h " + pct(r.distanceAfter72hPct) + ", swing " + pct(r.range24hPct) + (r.safeTopUpUsdc > 0 ? ", top up $" + Math.ceil(r.safeTopUpUsdc) : ""))).join("") + "</div>" +
@@ -934,7 +955,7 @@ document.querySelectorAll("[data-fill]").forEach((b) => b.addEventListener("clic
 $("q").addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("check").requestSubmit(); }
 });
-$("q").addEventListener("input", (e) => { const t = e.currentTarget; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; });
+$("q").addEventListener("input", (e) => { const t = e.currentTarget; t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 160) + "px"; t.style.overflowY = t.scrollHeight > 160 ? "auto" : "hidden"; });
 
 async function deepScanCode(btn) {
   const f = last?.input || fields();
@@ -969,6 +990,15 @@ async function deepScanCode(btn) {
 }
 
 document.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", () => copy($(b.dataset.copy).textContent, b)));
+
+fetch("/api/proof-devnet", { headers: { accept: "application/json" } }).then((r) => r.json()).then((d) => {
+  if (!d.receipts?.length) return;
+  $("receipts").innerHTML = d.receipts.map((r) =>
+    '<div class="row"><b>' + esc(r.step) + "</b>" +
+    '<span class="meta-row">' + esc(r.result) + (r.bytes ? " &middot; " + r.bytes + " / 1232 bytes" : "") + "</span>" +
+    (r.explorer ? '<a href="' + esc(r.explorer) + '" target="_blank" rel="noopener">View on Solana Explorer (Devnet)&#8202;${ARROW_OUT}</a>' : "") + "</div>").join("") +
+    '<p class="meta" style="margin-top:10px">Recorded ' + esc(new Date(d.at).toLocaleString()) + " by <code>npm run prove</code>. Step 4 is a refusal: the token program rejected the revoked delegate</p>";
+}).catch(() => {});
 
 fetch("/api/proof", { headers: { accept: "application/json" } }).then((r) => r.json()).then((d) => {
   if (!d.scans?.length) return;

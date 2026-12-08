@@ -6,7 +6,7 @@ import {
 } from "../src/lib/perpRisk.ts";
 import { evaluateOracleGuard } from "../src/lib/oracle.ts";
 import { normalizeJupiterMarket, normalizeWalletPosition, MINTS } from "../src/lib/jupiterPerps.ts";
-import { classifyBarrierMarket, parseDollarStrike } from "../src/lib/crossHedge.ts";
+import { classifyBarrierMarket, isLiquidHedge, parseDollarStrike } from "../src/lib/crossHedge.ts";
 import { watchAlert, hedgeStakeFor } from "../src/lib/perpCheck.ts";
 
 const close = (a: number, b: number, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${b}`);
@@ -165,4 +165,11 @@ test("hedge stake is 10% of collateral, between $5 and $250", () => {
   assert.equal(hedgeStakeFor(a), 50);
   assert.equal(hedgeStakeFor({ ...a, collateralUsdc: 10 }), 5);
   assert.equal(hedgeStakeFor({ ...a, collateralUsdc: 1e6 }), 250);
+});
+
+test("dust books and heavy slippage are not offered as hedges", () => {
+  assert.equal(isLiquidHedge(0.002, 0.0012), false); // 0.2 cent fill
+  assert.equal(isLiquidHedge(0.30, 0.20), false); // 50% slippage
+  assert.equal(isLiquidHedge(null, 0.2), false);
+  assert.equal(isLiquidHedge(0.22, 0.20), true); // 10% slippage at 22 cents
 });
