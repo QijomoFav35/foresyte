@@ -525,11 +525,13 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
 <section id="proof" class="p5">
   <h2>Log</h2>
   <div class="stats">
-    <div><b class="num">115</b><span>tests</span></div>
+    <div><b class="num">122</b><span>tests</span></div>
     <div><b class="num" id="paid-count">0</b><span>paid scans</span></div>
     <div><b class="num" id="wallet-count">0</b><span>different wallets</span></div>
     <div><b class="num">0</b><span>keys held</span></div>
   </div>
+  <h3 style="margin-top:28px;font-size:20px">Live verdicts</h3>
+  <div class="card ledger" id="feed"><p class="empty">Waiting for the first check</p></div>
   <h3 style="margin-top:28px;font-size:20px">On-chain receipts, Solana Devnet</h3>
   <div class="card ledger" id="receipts"><p class="empty">Receipts appear here after <code>npm run prove</code>: SPL ApproveChecked, a delegate pull, Revoke, the revoked delegate refused, and a pm-AMM hedge swap</p></div>
   <div class="card ledger" id="ledger"><p class="empty">No paid scans yet, each one shows up here with its ${chain} transaction</p></div>
@@ -1014,6 +1016,17 @@ async function deepScanCode(btn) {
 }
 
 document.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", () => copy($(b.dataset.copy).textContent, b)));
+
+function ago(t) { const s = Math.max(0, (Date.now() - Date.parse(t)) / 1000); return s < 60 ? Math.round(s) + "s ago" : s < 3600 ? Math.round(s / 60) + " min ago" : Math.round(s / 3600) + " h ago"; }
+function loadFeed() {
+  fetch("/api/feed", { headers: { accept: "application/json" } }).then((r) => r.json()).then((d) => {
+    if (!d.items?.length) return;
+    $("feed").innerHTML = d.items.slice(0, 8).map((i) =>
+      '<div class="row"><b><span class="verdict ' + esc(i.verdict) + '" style="font-size:inherit">' + esc(i.verdict) + "</span> " + esc(i.asset) + " " + esc(i.side) + " " + esc(i.leverage) + "x, $" + esc(i.collateralUsdc) + "</b>" +
+      '<span class="meta-row">' + esc(i.headline) + " Price " + px(i.price) + ", buffer after 72h " + pct(i.distance72hPct) + " vs swing " + pct(i.range24hPct) + (i.guardPassed ? "" : ", price guard failed") + " &middot; " + (i.source === "self-check" ? "server self-check" : i.source === "paid" ? "paid agent call" : "visitor") + ", " + ago(i.at) + "</span></div>").join("");
+  }).catch(() => {});
+}
+loadFeed(); setInterval(loadFeed, 60_000);
 
 fetch("/api/proof-devnet", { headers: { accept: "application/json" } }).then((r) => r.json()).then((d) => {
   if (!d.receipts?.length) return;

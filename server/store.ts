@@ -107,3 +107,27 @@ export async function listWatches(): Promise<Watch[]> {
   }
   return [...memWatch.values()];
 }
+
+// ---- Live verdict feed: the latest perp checks, from visitors, agents and the server's own self-check ----
+export type FeedItem = { at: string; source: "visitor" | "self-check" | "paid"; asset: string; side: string; leverage: number; collateralUsdc: number; verdict: string; headline: string; price: number; distance72hPct: number; range24hPct: number; guardPassed: boolean };
+const FEED_KEY = "foresyte:feed";
+const FEED_MAX = 40;
+const memFeed: FeedItem[] = [];
+
+export async function pushFeed(item: FeedItem): Promise<void> {
+  if (STORE_KIND === "upstash") {
+    await redis(["LPUSH", FEED_KEY, JSON.stringify(item)]);
+    await redis(["LTRIM", FEED_KEY, 0, FEED_MAX - 1]);
+    return;
+  }
+  memFeed.unshift(item);
+  if (memFeed.length > FEED_MAX) memFeed.pop();
+}
+
+export async function readFeed(): Promise<FeedItem[]> {
+  if (STORE_KIND === "upstash") {
+    const raw = await redis(["LRANGE", FEED_KEY, 0, FEED_MAX - 1]).catch(() => []);
+    return (Array.isArray(raw) ? raw : []).flatMap((s) => { try { return [JSON.parse(String(s)) as FeedItem]; } catch { return []; } });
+  }
+  return memFeed;
+}

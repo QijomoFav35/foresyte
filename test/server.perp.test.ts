@@ -26,6 +26,7 @@ function fake(url: string): unknown | null {
 }
 
 let base = "";
+const feed: any[] = [];
 let server: any;
 before(async () => {
   globalThis.fetch = (async (input: any, init?: any) => {
@@ -40,7 +41,7 @@ before(async () => {
   app.use(express.json());
   const store = new Map<string, any>();
   const pass = (_req: any, _res: any, next: any) => next();
-  perpRoutes(app, pass, { getWatch: async (id) => store.get(id) ?? null, saveWatch: async (w) => void store.set(w.id, w), publicUrl: "http://test", price: "$0.10" });
+  perpRoutes(app, pass, { getWatch: async (id) => store.get(id) ?? null, saveWatch: async (w) => void store.set(w.id, w), publicUrl: "http://test", price: "$0.10", pushFeed: async (i) => void feed.unshift(i), readFeed: async () => feed });
   app.use("/api/perp-audit", perpAuditGuard);
   app.get("/api/perp-audit", (_req: any, res: any) => res.status(402).json({ error: "Payment required" }));
   await new Promise<void>((r) => { server = app.listen(0, "127.0.0.1", () => r()); });
@@ -133,4 +134,16 @@ test("pm-AMM quote endpoint prices a seeded hedge and refuses out-of-range seeds
   assert.equal(ok.status, 200);
   assert.ok(ok.body.sharesOut > 25 && ok.body.feeUsdc === 0.5);
   assert.equal((await post("/api/pm-amm/quote", { initialPriceBps: 50, amountUsdc: 25 })).status, 400);
+});
+
+test("every perp check lands in the live feed, labeled by source", async () => {
+  feed.length = 0;
+  await get("/api/perp-check?asset=SOL&side=LONG&collateral=500&leverage=25");
+  await new Promise((r) => setTimeout(r, 20));
+  const { body } = await get("/api/feed");
+  assert.equal(body.items.length, 1);
+  assert.equal(body.items[0].source, "visitor");
+  assert.equal(body.items[0].verdict, "TRAP");
+  assert.equal(body.items[0].asset, "SOL");
+  assert.ok(body.items[0].distance72hPct >= 0 && body.items[0].range24hPct > 0);
 });

@@ -16,7 +16,8 @@ import { web3 } from "../src/lib/solanaDeps.ts";
 import { existsSync, readFileSync } from "node:fs";
 import { buildSwapTransaction, fetchFeaturedMarkets, listOpenMarkets, PM_AMM_PROGRAM_ID, quoteProposedHedge } from "../src/lib/pmAmmHedge.ts";
 import type { Side } from "../src/lib/perpRisk.ts";
-import type { Watch } from "./store.ts";
+import type { FeedItem, Watch } from "./store.ts";
+import type { PerpCheck } from "../src/lib/perpCheck.ts";
 
 type Mw = express.RequestHandler;
 
@@ -91,9 +92,42 @@ export function startWatchLoop(deps: { listWatches: () => Promise<Watch[]>; save
   console.log(`[watch] background checker every ${everyMin} min`);
 }
 
-export function perpRoutes(app: express.Express, freeLimit: Mw, deps: { getWatch: (id: string) => Promise<Watch | null>; saveWatch: (w: Watch) => Promise<void>; publicUrl: string; price: string }) {
+export function feedItem(c: PerpCheck, source: FeedItem["source"]): FeedItem {
+  const a = c.assessment;
+  return { at: c.checkedAt, source, asset: a.asset, side: a.side, leverage: a.leverage, collateralUsdc: a.collateralUsdc, verdict: c.verdict, headline: c.headline, price: a.entryPrice, distance72hPct: a.distanceToLiqPct.h72, range24hPct: a.range24hPct, guardPassed: c.oracle.guardPassed };
+}
+
+// Self-check: every SELF_CHECK_MIN minutes the server checks three common trades with live data, so the feed
+// always shows current verdicts. Labeled "self-check" everywhere it appears.
+export const SELF_CHECKS = [
+  { asset: "SOL", side: "LONG" as const, collateralUsdc: 500, leverage: 25 },
+  { asset: "BTC", side: "SHORT" as const, collateralUsdc: 1000, leverage: 20 },
+  { asset: "ETH", side: "LONG" as const, collateralUsdc: 250, leverage: 5 },
+];
+export function startSelfCheck(push: (i: FeedItem) => Promise<void>) {
+  const everyMin = Number(process.env.SELF_CHECK_MIN || "10");
+  if (!(everyMin > 0)) return;
+  const tick = async () => {
+    for (const t of SELF_CHECKS) {
+      try { await push(feedItem(await runPerpCheck(t), "self-check")); }
+      catch (e) { console.error("[self-check]", t.asset, e instanceof Error ? e.message : e); }
+    }
+  };
+  setTimeout(() => void tick(), 5000).unref();
+  setInterval(() => void tick(), everyMin * 60_000).unref();
+}
+
+export function perpRoutes(app: express.Express, freeLimit: Mw, deps: { getWatch: (id: string) => Promise<Watch | null>; saveWatch: (w: Watch) => Promise<void>; publicUrl: string; price: string; pushFeed?: (i: FeedItem) => Promise<void>; readFeed?: () => Promise<FeedItem[]> }) {
   app.get("/api/perp-check", freeLimit, async (req, res) => {
-    try { res.json(await runPerpCheck(parsePerpQuery(req.query))); } catch (e) { fail(res, e); }
+    try {
+      const c = await runPerpCheck(parsePerpQuery(req.query));
+      void deps.pushFeed?.(feedItem(c, "visitor")).catch(() => {});
+      res.json(c);
+    } catch (e) { fail(res, e); }
+  });
+
+  app.get("/api/feed", async (_req, res) => {
+    res.json({ items: deps.readFeed ? await deps.readFeed().catch(() => []) : [] });
   });
 
   app.get("/api/perp-wallet/:address", freeLimit, async (req, res) => {

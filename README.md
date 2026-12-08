@@ -2,7 +2,7 @@
 
 Know if a trade is a trap before you place it.
 
-Live: **[foresyte.onrender.com](https://foresyte.onrender.com)** · Solana Perps & Prediction Markets Hackathon entry (Main Track + Best use of the pm-AMM by PREDICT) · 115 tests (unit, property, route and MCP)
+Live: **[foresyte.onrender.com](https://foresyte.onrender.com)** · Solana Perps & Prediction Markets Hackathon entry (Main Track + Best use of the pm-AMM by PREDICT) · 122 tests (unit, property, route and MCP)
 
 Foresyte is a pre-trade firewall for Solana perps on Jupiter and for Polymarket. Type `SOL 15x long $500`, paste a Solana wallet, or paste a Polymarket link. Foresyte reads live data and answers ALLOW, CAUTION or TRAP, with the dollar fix. A trader can then sign a non-custodial SPL margin guard or a Predict pm-AMM hedge from Solflare or Phantom, and an agent can watch the wallet and get an ALERT before liquidation creeps in.
 
@@ -55,12 +55,14 @@ Judges: only the first table is new work.
 | Agent watchlist: register a wallet and a buffer floor; the server checks every armed wallet every 5 minutes and POSTs to its https webhook on ALERT; the check URL also answers ALERT or OK | `server/perp.ts`, `server/store.ts` | `test/perp.test.ts` (alert math) |
 | Devnet hedge market: creates a test USDC and a pm-AMM market named after the 72h liquidation price and seeded at Foresyte's live odds | `server/scripts/devnet-hedge-market.ts` | market `6eWT2h…7vvX` on Devnet |
 | On-chain proof: approve, delegate pull, revoke, refused pull, pm-AMM swap; exits non-zero on any failure | `server/scripts/prove-devnet.ts` | the receipts table above |
+| CLI for traders and bots: `check`, `wallet`, `guard`, `quote`, `--json`, exit code 0 ALLOW, 1 CAUTION, 2 TRAP | `src/cli.ts` (`pnpm foresyte check SOL 25x long 500`) | `test/cli.test.ts` |
+| Live verdict feed: every check is recorded, and the server self-checks SOL, BTC and ETH every 10 minutes so the site always shows current verdicts, each labeled visitor or self-check | `server/perp.ts`, `server/store.ts`, `GET /api/feed` | `test/server.perp.test.ts` |
 | MCP tools: `perp_trap_check`, `perp_wallet_watch`, `build_spl_guard`, `perp_deep_audit` | `src/tools/perps.ts`, `src/plugin.ts` | `pnpm typecheck`, `pnpm build` |
 | Site: perp chat, Solflare-first wallet connect (Phantom fallback), SPL guard signing with a raw instruction inspector, pm-AMM Devnet swap, watchlist button, agents section, this truth table | `server/page.ts`, `server/web/wallet.ts` | live site |
 
 **Built before (PayBox × MoonPay hackathon, Nov 2026)**
 
-The Polymarket trap check, the $0.10 deep scan over x402, the request codes, the paid-scan log and the six PayBox tools listed further down. 61 of the 115 tests cover this part.
+The Polymarket trap check, the $0.10 deep scan over x402, the request codes, the paid-scan log and the six PayBox tools listed further down. 61 of the 122 tests cover this part.
 
 ## What works today and what is not claimed
 
@@ -82,7 +84,7 @@ The firewall reads Jupiter Perps on Solana Mainnet. The guard is one SPL Token i
 
 ```
 pnpm install && (cd server && npm install)
-node --test test/*.test.ts          # 115 tests: unit, property (thousands of random trades), route integration, MCP smoke (run pnpm build first)
+node --test test/*.test.ts          # 122 tests: unit, property (thousands of random trades), route integration, MCP smoke (run pnpm build first)
 cd server && npm run prove          # 5 on-chain steps on Devnet (needs the operator wallet from scripts/devnet-hedge-market.ts)
 cd server && npx tsx scripts/verify-all.ts https://foresyte.onrender.com
 ```
@@ -129,7 +131,7 @@ The safe top-up is the USDC that brings the 72h distance to 1.5 times the range.
 | Every paid Full Audit, with its onchain payment (Solscan or BaseScan) | the **Log** on the site, or [`/api/proof`](https://foresyte.onrender.com/api/proof) |
 | The paywall answers with a real x402 challenge (Solana first, Base second, 0.10 USDC) | `curl -i "https://foresyte.onrender.com/api/deep-scan?market=<polymarket link>"` |
 | No charge when a scan can't run: the server returns an error and the payment is never settled | [`server/index.ts`](server/index.ts), the guard before the paywall and the paid handler |
-| The trap math, on saved order books and rules | `pnpm unit` (115 tests, 61 for this part) |
+| The trap math, on saved order books and rules | `pnpm unit` (122 tests, 61 for this part) |
 
 ## The two traps
 
