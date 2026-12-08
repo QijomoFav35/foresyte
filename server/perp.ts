@@ -1,0 +1,173 @@
+// Perps routes (built for the Solana Perps & Prediction Markets hackathon). The Polymarket routes in index.ts are unchanged.
+//   GET  /api/perp-check            free: live Jupiter Perps trap check + Polymarket CLOB hedge + Predict pm-AMM hedge quote
+//   GET  /api/perp-wallet/:address  free: scan a wallet's open Jupiter Perps positions
+//   POST /api/perp-guard-tx         free: unsigned SPL ApproveChecked + Revoke transactions
+//   POST /api/pm-amm/quote          free: pm-AMM curve quote for a seeded hedge market
+//   GET  /api/pm-amm/markets        free: open pm-AMM markets on Devnet (2.5 s timeout)
+//   POST /api/pm-amm/build-swap     free: unsigned pm-AMM swap (YES/NO ATAs created idempotently)
+//   POST /api/watch, GET /api/watch/:id/check   free: agent watchlist with optional webhook
+//   GET  /api/perp-audit            paid over x402: the same firewall as one agent-ready verdict
+
+import { randomBytes } from "node:crypto";
+import type express from "express";
+import { runPerpCheck, scanWallet } from "../src/lib/perpCheck.ts";
+import { buildSplGuardTransactions, latestBlockhash } from "../src/lib/splGuard.ts";
+import { buildSwapTransaction, listOpenMarkets, PM_AMM_PROGRAM_ID, quoteProposedHedge } from "../src/lib/pmAmmHedge.ts";
+import type { Side } from "../src/lib/perpRisk.ts";
+import type { Watch } from "./store.ts";
+
+type Mw = express.RequestHandler;
+
+class BadInput extends Error {}
+
+export function parsePerpQuery(q: Record<string, unknown>) {
+  const asset = String(q.asset ?? "SOL").toUpperCase();
+  const sideRaw = String(q.side ?? "LONG").toUpperCase();
+  const side = (sideRaw === "SHORT" ? "SHORT" : sideRaw === "LONG" ? "LONG" : null) as Side | null;
+  const collateralUsdc = Number(q.collateral ?? q.collateralUsdc ?? 100);
+  const leverage = Number(q.leverage ?? 10);
+  if (!["SOL", "BTC", "ETH"].includes(asset)) throw new BadInput("asset must be SOL, BTC or ETH (the Jupiter Perps markets).");
+  if (!side) throw new BadInput("side must be LONG or SHORT.");
+  if (!(collateralUsdc > 0 && collateralUsdc <= 1_000_000)) throw new BadInput("collateral must be between 0 and 1,000,000 USDC.");
+  if (!(leverage >= 1.1 && leverage <= 100)) throw new BadInput("leverage must be between 1.1 and 100.");
+  return { asset, side, collateralUsdc, leverage };
+}
+
+const SOL_ADDR = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+
+function fail(res: express.Response, e: unknown) {
+  const msg = e instanceof Error ? e.message : String(e);
+  if (e instanceof BadInput || /must be|not a Solana|not one of|different wallet|Cap must/.test(msg)) return res.status(400).json({ error: msg });
+  console.error("[perp]", msg);
+  return res.status(502).json({ error: `Live data did not answer in time: ${msg}` });
+}
+
+// Webhooks go only to public https hosts
+function safeWebhook(url: unknown): string | null {
+  if (typeof url !== "string" || !url) return null;
+  let u: URL;
+  try { u = new URL(url); } catch { throw new BadInput("webhookUrl is not a URL."); }
+  if (u.protocol !== "https:") throw new BadInput("webhookUrl must be https.");
+  if (/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|169\.254\.|0\.|\[)/i.test(u.hostname) || u.hostname.endsWith(".internal")) throw new BadInput("webhookUrl must be a public host.");
+  return u.toString();
+}
+
+export function perpRoutes(app: express.Express, freeLimit: Mw, deps: { getWatch: (id: string) => Promise<Watch | null>; saveWatch: (w: Watch) => Promise<void>; publicUrl: string; price: string }) {
+  app.get("/api/perp-check", freeLimit, async (req, res) => {
+    try { res.json(await runPerpCheck(parsePerpQuery(req.query))); } catch (e) { fail(res, e); }
+  });
+
+  app.get("/api/perp-wallet/:address", freeLimit, async (req, res) => {
+    const wallet = String(req.params.address);
+    if (!SOL_ADDR.test(wallet)) return res.status(400).json({ error: "That is not a Solana wallet address." });
+    try { res.json(await scanWallet(wallet, Number(req.query.minBufferPct ?? 8))); } catch (e) { fail(res, e); }
+  });
+
+  app.post("/api/perp-guard-tx", freeLimit, async (req, res) => {
+    try {
+      const b = req.body ?? {};
+      const network = b.network === "devnet" ? "devnet" : "mainnet";
+      if (!SOL_ADDR.test(String(b.owner ?? ""))) throw new BadInput("owner must be a Solana wallet address.");
+      if (!SOL_ADDR.test(String(b.delegate ?? ""))) throw new BadInput("delegate must be a Solana wallet address (your keeper or agent wallet).");
+      const recentBlockhash = await latestBlockhash(network);
+      res.json(buildSplGuardTransactions({ owner: b.owner, delegate: b.delegate, capUsdc: Number(b.capUsdc), network, recentBlockhash }));
+    } catch (e) { fail(res, e); }
+  });
+
+  app.post("/api/pm-amm/quote", freeLimit, (req, res) => {
+    try {
+      const bps = Number(req.body?.initialPriceBps);
+      const amt = Number(req.body?.amountUsdc ?? 25);
+      if (!(bps >= 100 && bps <= 9900)) throw new BadInput("initialPriceBps must be between 100 and 9900.");
+      if (!(amt > 0 && amt <= 10_000)) throw new BadInput("amountUsdc must be between 0 and 10,000.");
+      res.json({ programId: PM_AMM_PROGRAM_ID, ...quoteProposedHedge(bps, amt, Number(req.body?.depositUsdc ?? 250)) });
+    } catch (e) { fail(res, e); }
+  });
+
+  app.get("/api/pm-amm/markets", freeLimit, async (_req, res) => {
+    try { res.json({ programId: PM_AMM_PROGRAM_ID, network: "devnet", markets: (await listOpenMarkets("devnet")).slice(0, 25) }); }
+    catch (e) { res.json({ programId: PM_AMM_PROGRAM_ID, network: "devnet", markets: [], note: e instanceof Error ? e.message : "unavailable" }); }
+  });
+
+  app.post("/api/pm-amm/build-swap", freeLimit, async (req, res) => {
+    try {
+      const b = req.body ?? {};
+      if (!SOL_ADDR.test(String(b.user ?? ""))) throw new BadInput("user must be a Solana wallet address.");
+      if (!SOL_ADDR.test(String(b.market ?? ""))) throw new BadInput("market must be a pm-AMM market address.");
+      const amountUsdc = Number(b.amountUsdc);
+      if (!(amountUsdc > 0 && amountUsdc <= 10_000)) throw new BadInput("amountUsdc must be between 0 and 10,000.");
+      res.json(await buildSwapTransaction({ user: b.user, market: b.market, side: b.side === "no" ? "no" : "yes", amountUsdc, network: b.network === "mainnet" ? "mainnet" : "devnet" }));
+    } catch (e) { fail(res, e); }
+  });
+
+  app.post("/api/watch", freeLimit, async (req, res) => {
+    try {
+      const b = req.body ?? {};
+      if (!SOL_ADDR.test(String(b.wallet ?? ""))) throw new BadInput("wallet must be a Solana wallet address.");
+      const minBufferPct = Number(b.minBufferPct ?? 8);
+      if (!(minBufferPct > 0 && minBufferPct <= 50)) throw new BadInput("minBufferPct must be between 0 and 50.");
+      const w: Watch = { id: "w_" + randomBytes(9).toString("base64url"), wallet: b.wallet, minBufferPct, webhookUrl: safeWebhook(b.webhookUrl), createdAt: new Date().toISOString() };
+      await deps.saveWatch(w);
+      res.status(201).json({ ...w, checkUrl: `${deps.publicUrl}/api/watch/${w.id}/check`, note: "Poll checkUrl from your agent or cron. Each check reads live Jupiter Perps positions and POSTs to webhookUrl when a position alerts." });
+    } catch (e) { fail(res, e); }
+  });
+
+  app.get("/api/watch/:id/check", freeLimit, async (req, res) => {
+    const w = await deps.getWatch(String(req.params.id));
+    if (!w) return res.status(404).json({ error: "Unknown or expired watch id." });
+    try {
+      const scan = await scanWallet(w.wallet, w.minBufferPct);
+      const status = scan.alerts > 0 ? "ALERT" : "OK";
+      const payload = { status, watchId: w.id, wallet: w.wallet, minBufferPct: w.minBufferPct, positions: scan.count, alerts: scan.rows.filter((r) => r.alert), checkedAt: scan.checkedAt };
+      let webhook: string | null = null;
+      if (status === "ALERT" && w.webhookUrl) {
+        webhook = await fetch(w.webhookUrl, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(3000), redirect: "error" })
+          .then((r) => `delivered ${r.status}`).catch((e) => `failed: ${e.message}`);
+      }
+      await deps.saveWatch({ ...w, lastStatus: status, lastCheckedAt: scan.checkedAt }).catch(() => {});
+      res.json({ ...payload, webhook });
+    } catch (e) { fail(res, e); }
+  });
+}
+
+// Runs before the x402 paywall so nobody pays for a request that can't run.
+export const perpAuditGuard: Mw = (req, res, next) => {
+  if (req.method !== "GET") return res.status(405).json({ error: "Use GET" });
+  if (req.path !== "/") return res.status(404).json({ error: "Not found" });
+  try { (req as any).perpInput = parsePerpQuery(req.query); } catch (e) { return fail(res, e); }
+  next();
+};
+
+export async function perpAuditHandler(
+  req: express.Request,
+  res: express.Response,
+  recordPaid: (e: { at: string; market: string; verdict: string; txHash: string | null; payer: string | null; network: string | null }) => Promise<void>,
+  decodeSettlement: (h: unknown) => { transaction?: string; payer?: string; network?: string } | null,
+) {
+  if (!req.header("payment-signature") && !req.header("x-payment")) return res.status(402).json({ error: "Payment required" });
+  try {
+    const input = (req as any).perpInput;
+    const check = await runPerpCheck(input);
+    const a = check.assessment;
+    const decision = check.verdict;
+    res.on("finish", () => {
+      if (res.statusCode >= 400) return;
+      const s = decodeSettlement(res.getHeader("payment-response") ?? res.getHeader("x-payment-response"));
+      void recordPaid({ at: new Date().toISOString(), market: `Jupiter Perps ${input.asset} ${input.side} ${input.leverage}x $${input.collateralUsdc}`, verdict: decision, txHash: s?.transaction ?? null, payer: s?.payer ?? null, network: s?.network ?? null }).catch(() => {});
+    });
+    res.json({
+      decision,
+      allowTrade: decision === "ALLOW",
+      headline: check.headline,
+      ladder: [0, 24, 72].map((h) => ({
+        hours: h,
+        liqPrice: h === 0 ? a.liqPrice.now : h === 24 ? a.liqPrice.h24 : a.liqPrice.h72,
+        distancePct: (h === 0 ? a.distanceToLiqPct.now : h === 24 ? a.distanceToLiqPct.h24 : a.distanceToLiqPct.h72) * 100,
+        touchProbability: h === 0 ? null : h === 24 ? a.touchProbability.h24 : a.touchProbability.h72,
+      })),
+      fixes: { safeTopUpUsdc: a.safeTopUpUsdc, safeLeverageCap: a.safeLeverageCap, allInBreakEven24h: a.allInBreakEven24h },
+      splGuard: { endpoint: "/api/perp-guard-tx", suggestedCapUsdc: Math.ceil(a.safeTopUpUsdc) },
+      ...check,
+    });
+  } catch (e) { fail(res, e); }
+}

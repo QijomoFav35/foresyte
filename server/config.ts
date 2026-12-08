@@ -22,7 +22,8 @@ export const CHAIN_NAME = PAY_TO_BASE ? (main ? "Solana or Base" : "Solana Devne
 
 export function explorerFor(network: string | undefined, tx: string): string {
   if (network?.startsWith("eip155:")) return (network === "eip155:8453" ? "https://basescan.org/tx/" : "https://sepolia.basescan.org/tx/") + tx;
-  return `https://solscan.io/tx/${tx}${main ? "" : "?cluster=devnet"}`;
+  const devnet = !main || network === "solana:devnet" || network === "solana:EtWTRABZaYq6iMfeYKouRu166VU2xqa1";
+  return `https://solscan.io/tx/${tx}${devnet ? "?cluster=devnet" : ""}`;
 }
 // Render sets RENDER_EXTERNAL_URL for every web service, so PUBLIC_URL is only needed elsewhere
 export const PUBLIC_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || required("PUBLIC_URL")).replace(/\/+$/, "");

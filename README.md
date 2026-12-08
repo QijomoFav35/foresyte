@@ -1,14 +1,74 @@
 # Foresyte
 
-Know if a Polymarket contract is a trap before you buy it.
+Know if a trade is a trap before you place it.
 
-Live: **[foresyte.onrender.com](https://foresyte.onrender.com)** · PayBox plugin `foresyte` v1.2.1 · Full Audit $0.10 USDC on Solana or Base over x402 · 61 unit tests
+Live: **[foresyte.onrender.com](https://foresyte.onrender.com)** · Solana Perps & Prediction Markets Hackathon entry (Main Track + Best use of the pm-AMM by PREDICT) · 91 unit tests
 
-Paste a Polymarket link. Foresyte reads the live order book and the market's resolution rules and tells you, in plain English, whether there's enough liquidity to exit and whether the resolution rules could make you lose even if you're right. The free check gives the verdict. The Full Audit, paid in your AI chat and approved in PayBox, gives the numbers.
+Foresyte is a pre-trade firewall for Solana perps on Jupiter and for Polymarket. Type `SOL 15x long $500`, paste a Solana wallet, or paste a Polymarket link. Foresyte reads live data and answers ALLOW, CAUTION or TRAP, with the dollar fix. A trader can then sign a non-custodial SPL margin guard or a Predict pm-AMM hedge from Solflare or Phantom, and an agent can watch the wallet and get an ALERT before liquidation creeps in.
 
-Analysis, not financial advice. Foresyte never places, blocks or signs a trade.
+Analysis, not financial advice. Foresyte never holds keys or funds. Every transaction it builds is unsigned and the user's wallet signs it.
+
+## Built during this hackathon vs built before
+
+Judges: only the first table is new work.
+
+**Built during the Solana Perps & Prediction Markets Hackathon (Dec 2026)**
+
+| Part | Files | Proof |
+| --- | --- | --- |
+| Jupiter Perps risk engine: liquidation price now, after 24h and after 72h of borrow fees; 24h swing stress; Parkinson volatility; barrier-touch odds; safe USDC top-up; safe leverage cap; 24h all-in break-even | `src/lib/perpRisk.ts`, `src/lib/jupiterPerps.ts` | `test/perp.test.ts` |
+| Fail-closed price guard: Binance book and Coinbase spot must agree with each other and with Jupiter within 100 bps, and be under 60 s old, or the verdict is TRAP | `src/lib/oracle.ts` | `test/perp.test.ts` |
+| SPL margin guard: `ApproveChecked` (opcode 13, USDC 6 decimals, exact u64 cap) lets the user's own keeper or agent wallet move at most the cap; `Revoke` (opcode 5) removes it on-chain. Plain SPL Token program, no custom program | `src/lib/splGuard.ts` | `test/solana.test.ts` checks the bytes against `@solana/spl-token` |
+| Predict pm-AMM hedge (`GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y`): a binary seeded at Foresyte's liquidation odds (`initialPriceBps`), quoted with `L_eff = L0·sqrt(T−t)` and the 2% fee on the USDC leg; unsigned `ix.swap` with idempotent YES and NO ATAs for Solflare or Phantom | `src/lib/pmAmmHedge.ts` | `test/solana.test.ts` checks the quote against `@pm-amm/sdk/math` |
+| Polymarket barrier hedge: finds a live crypto price-barrier market near the liquidation price and walks its real CLOB book with the existing `walkAsks` engine; returns nothing when no market matches | `src/lib/crossHedge.ts` | `test/perp.test.ts` |
+| Web routes: `/api/perp-check`, `/api/perp-wallet/:address`, `/api/perp-guard-tx`, `/api/pm-amm/quote`, `/api/pm-amm/markets`, `/api/pm-amm/build-swap`, `/api/watch`, `/api/watch/:id/check`, and the paid `/api/perp-audit` (x402, $0.10 USDC on Solana) | `server/perp.ts` | `server/scripts/verify-all.ts` |
+| Agent watchlist: register a wallet and a buffer floor; polling the check URL returns ALERT or OK and POSTs to an https webhook on ALERT | `server/perp.ts`, `server/store.ts` | `test/perp.test.ts` (alert math) |
+| MCP tools: `perp_trap_check`, `perp_wallet_watch`, `build_spl_guard`, `perp_deep_audit` | `src/tools/perps.ts`, `src/plugin.ts` | `pnpm typecheck`, `pnpm build` |
+| Site: perp chat, Solflare-first wallet connect (Phantom fallback), SPL guard signing with a raw instruction inspector, pm-AMM Devnet swap, watchlist button, agents section, this truth table | `server/page.ts`, `server/web/wallet.ts` | live site |
+
+**Built before (PayBox × MoonPay hackathon, Nov 2026)**
+
+The Polymarket trap check, the $0.10 deep scan over x402, the request codes, the paid-scan log and the six PayBox tools listed further down. 61 of the 91 tests cover this part.
+
+## What works today and what is not claimed
+
+Works: live reads from Jupiter Perps on Solana Mainnet, Binance and Coinbase; the risk math; real unsigned SPL and pm-AMM transactions your wallet can sign; the x402 paywall on `/api/perp-audit`; the watchlist and webhook.
+
+Not claimed: Foresyte does not open, close or top up a perp position for you, and it does not run a keeper. The SPL guard gives that permission to a wallet you choose. Foresyte does not create pm-AMM markets; the seeded-market hedge is a quote, and the swap button trades on markets that already exist on Devnet. The Polymarket hedge appears only when a liquid barrier market matches.
+
+## Why Solana
+
+The firewall reads Jupiter Perps on Solana Mainnet. The guard is one SPL Token instruction your wallet signs in a 279-byte transaction (Revoke is 204 bytes, both well under the 1,232-byte limit). The hedge settles on Predict's pm-AMM program on Solana. Agents pay for the paid verdict in USDC on Solana over x402.
+
+## Verify it yourself
+
+```
+pnpm install && (cd server && npm install)
+node --test test/*.test.ts          # 91 tests
+cd server && npx tsx scripts/verify-all.ts https://foresyte.onrender.com
+```
+
+`verify-all.ts` runs five checks: a live Jupiter Perps read, the live Binance and Coinbase guard, the SPL `ApproveChecked` and `Revoke` wire bytes on a fresh mainnet blockhash, a pm-AMM quote plus the open Devnet markets, and the HTTP 402 challenge on `/api/perp-audit`.
+
+Free perp check from the command line:
+
+```
+curl "https://foresyte.onrender.com/api/perp-check?asset=SOL&side=LONG&collateral=500&leverage=15"
+```
+
+## How the perp check decides
+
+Size is collateral times leverage. Equity after `h` hours is collateral minus the open fee, the close fee and `h` hours of Jupiter's hourly borrow rate on the size. Liquidation is where equity falls to the maintenance margin (size / 500). Foresyte computes that price now, after 24h and after 72h, and compares the 72h distance with today's high-to-low range from Jupiter's market stats.
+
+- TRAP: the 72h distance is inside today's range, fees eat the collateral, or the price guard fails.
+- CAUTION: the 72h distance is under 1.5 times the range, or the pool can't take the size.
+- ALLOW: the 72h distance clears 1.5 times the range.
+
+The safe top-up is the USDC that brings the 72h distance to 1.5 times the range. The safe leverage cap is the highest leverage that meets the same bar.
 
 ---
+
+## The Polymarket trap check (built before this hackathon)
 
 ## Proof it works
 
@@ -18,7 +78,7 @@ Analysis, not financial advice. Foresyte never places, blocks or signs a trade.
 | Every paid Full Audit, with its onchain payment (Solscan or BaseScan) | the **Log** on the site, or [`/api/proof`](https://foresyte.onrender.com/api/proof) |
 | The paywall answers with a real x402 challenge (Solana first, Base second, 0.10 USDC) | `curl -i "https://foresyte.onrender.com/api/deep-scan?market=<polymarket link>"` |
 | No charge when a scan can't run: the server returns an error and the payment is never settled | [`server/index.ts`](server/index.ts), the guard before the paywall and the paid handler |
-| The trap math, on saved order books and rules | `pnpm unit` (61 tests) |
+| The trap math, on saved order books and rules | `pnpm unit` (91 tests, 61 for this part) |
 
 ## The two traps
 

@@ -19,14 +19,15 @@ export function landingPage(o: { publicUrl: string; price: string; chain: string
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Foresyte</title>
-<meta name="description" content="Paste a Polymarket link. Foresyte tells you if the contract is a trap before you buy it, and how the exit holds up.">
-<meta property="og:title" content="Foresyte: is this Polymarket contract a trap?">
+<title>Foresyte: pre-trade firewall for Solana perps and prediction markets</title>
+<meta name="description" content="Live pre-trade firewall for Jupiter Perps on Solana and Polymarket: liquidation creep, daily wick stress, SPL margin guards, Predict pm-AMM hedges and MCP/x402 agent alerts.">
+<meta property="og:title" content="Foresyte: know if a trade is a trap before you place it">
 <meta property="og:description" content="Know the worst case in dollars before you buy. Free check, $0.10 Full Audit, inside your PayBox agent.">
 <link rel="icon" href="${faviconDataUri()}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;1,500&family=Cormorant+Garamond:wght@600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="/wallet.js" defer></script>
 <style>
 :root{
   --black:#000;--panel:#0b0b0d;--raised:#141418;--line:rgba(255,255,255,.09);--line-hi:rgba(255,255,255,.16);
@@ -321,14 +322,47 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
   #traps h2{max-width:none;white-space:nowrap}
   .card{padding:28px}
 }
+
+/* perps (built for the Solana Perps & Prediction Markets hackathon) */
+.wallet-btn{gap:8px}.wallet-btn b{font-weight:700}.wallet-btn .sm{display:none}@media (max-width:640px){.wallet-btn .lg{display:none}.wallet-btn .sm{display:inline}.wallet-btn{padding:9px 13px}}
+.wallet-btn .dot{width:7px;height:7px;border-radius:50%;background:#3ecf8e;display:none}
+.wallet-btn.on .dot{display:inline-block}
+.verdict.ALLOW{color:#3ecf8e}.verdict.CAUTION{color:var(--careful)}.verdict.TRAP{color:var(--trap)}
+.facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+@media (min-width:640px){.facts{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.fact{background:#0d0d10;border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:0}
+.fact span{display:block;font-size:11.5px;color:var(--muted);font-weight:600;letter-spacing:.02em}
+.fact b{display:block;font:600 15px/1.35 var(--mono);color:#fff;margin-top:4px;overflow-wrap:anywhere}
+.fact small{display:block;font-size:11.5px;color:var(--muted);margin-top:2px}
+.why2{margin:12px 0 0 18px;display:grid;gap:4px;color:#c4cbdb;font-size:14.5px}
+.hedge{margin-top:12px;border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:14px;color:var(--soft)}
+.hedge h4{font:700 12px/1 Montserrat,sans-serif;letter-spacing:.06em;color:#9db4ff;margin-bottom:8px;text-transform:uppercase}
+.hedge code,.mono{font-family:var(--mono);font-size:12.5px;color:#d6dcea}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.acts input{background:#0d0d10;border:1px solid var(--line-hi);border-radius:999px;color:#fff;font:500 13px/1 var(--mono);padding:10px 14px;min-width:0;flex:1 1 220px}
+.inspect{margin-top:12px}
+.inspect summary{cursor:pointer;font:600 13px/1 Montserrat,sans-serif;color:#9db4ff}
+.inspect pre{margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere;font:500 12px/1.55 var(--mono);color:#c4cbdb;background:#0d0d10;border:1px solid var(--line);border-radius:10px;padding:12px}
+.ok-l{color:#3ecf8e}.bad-l{color:var(--trap)}
+.truth{width:100%;border-collapse:collapse;font-size:14.5px;margin-top:8px}
+.truth th,.truth td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+.truth th{color:var(--muted);font-weight:600;font-size:12.5px;letter-spacing:.04em;text-transform:uppercase}
+.truth td:first-child{color:#fff;font-weight:600}
+.copyblock{position:relative;margin-top:12px}
+.copyblock pre{white-space:pre-wrap;overflow-wrap:anywhere;font:500 12.5px/1.55 var(--mono);color:#d6dcea;background:#0d0d10;border:1px solid var(--line);border-radius:12px;padding:14px 14px 14px;padding-right:90px}
+.copyblock button{position:absolute;top:10px;right:10px}
+.agents-grid{display:grid;gap:16px;margin-top:20px}
+@media (min-width:900px){.agents-grid{grid-template-columns:1fr 1fr}}
+.agents-grid h3{font-size:17px;margin-bottom:4px}
+.agents-grid p{color:var(--muted);font-size:14.5px}
 </style>
 </head>
 <body>
 <nav class="nav" id="nav" aria-label="Main">
   <div class="wrap">
     <a class="mark" href="/" aria-label="Foresyte home">${seal(32, "nav")}<span class="word">FORESYTE</span></a>
-    <div class="links"><a href="#how">How it works</a><a href="#traps">Traps</a><a href="#pricing">Pricing</a><a href="#proof">Proof</a><a href="#faq">FAQ</a><a href="/brand-kit">Brand Kit</a></div>
-    <a class="pill blue small" href="https://app.paybox.sh/plugins">Add to PayBox</a>
+    <div class="links"><a href="#try">Check a trade</a><a href="#traps">Traps</a><a href="#agents">Agents</a><a href="#proof">Proof</a><a href="#faq">FAQ</a></div>
+    <button class="pill blue small wallet-btn" id="wallet" type="button"><i class="dot"></i><span><b class="lg">Connect Solflare / Phantom</b><b class="sm">Connect wallet</b></span></button>
   </div>
 </nav>
 
@@ -340,31 +374,31 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
   </picture>
   <div class="hero-in">
   <div class="say">
-    <h1>Know if a contract is a trap <em>before you place it</em></h1>
-    <p>Paste any Polymarket link and see the worst case in dollars, plus how the exit holds up to the deadline</p>
-    <div class="btns"><a class="pill blue" href="#try">Check a market</a><a class="pill ghost" href="https://app.paybox.sh/plugins">Add to PayBox&#8202;${ARROW_OUT}</a></div>
+    <h1>Know if a trade is a trap <em>before you place it</em></h1>
+    <p>Live pre-trade firewall for Solana perps on Jupiter and for Polymarket, with non-custodial SPL margin guards, Predict pm-AMM hedges and MCP/x402 agent alerts</p>
+    <div class="btns"><a class="pill blue" href="#try">Check a trade</a><a class="pill ghost" href="#agents">Plug in your agent</a></div>
   </div>
 
   <div class="chat" id="try">
     <div class="chat-head">
       <span class="av big" aria-hidden="true">${seal(30, "avb")}</span>
-      <div class="who-head"><b>Foresyte</b><span><i class="live"></i>Online, reads live Polymarket data</span></div>
+      <div class="who-head"><b>Foresyte</b><span><i class="live"></i>Online, reads live Jupiter Perps and Polymarket data</span></div>
       <span class="free">Free</span>
     </div>
     <div class="log" id="log" aria-live="polite">
       <div class="line bot"><span class="av" aria-hidden="true">${seal(22, "av")}</span><div class="stack"><span class="who"><b>Foresyte</b></span>
-        <div class="msg bot">Hi, paste a Polymarket link and an amount to analyze, and I'll show how that market behaves at that size</div>
-        <div class="msg bot">The analysis covers three things
-          <ul class="checks"><li>How many buyers sit near the price at that size</li><li>The real fill price versus the price shown</li><li>Whether the rules settle on the event or on a report</li></ul>
+        <div class="msg bot">Tell me the trade before you place it. I read it live and say if it's a trap</div>
+        <div class="msg bot">Three things I take
+          <ul class="checks"><li>A Solana perp, like <b>SOL 15x long $500</b>, checked against Jupiter's live price, fees, borrow rate and today's swing</li><li>A Solana wallet address, to scan its open Jupiter Perps positions</li><li>A Polymarket link with an amount, for the book and rules check</li></ul>
           <p class="disc">Analysis only, not financial advice</p>
         </div>
-        <div class="quick"><button type="button" data-fill="Analyze $50 on Yes ">Analyze $50 on Yes</button><button type="button" data-fill="Analyze $250 on No ">Analyze $250 on No</button></div>
+        <div class="quick"><button type="button" data-send="SOL 15x long $500">SOL 15x long $500</button><button type="button" data-send="BTC 20x short $1000">BTC 20x short $1000</button><button type="button" data-send="ETH 5x long $250">ETH 5x long $250</button></div>
       </div></div>
     </div>
     <form class="composer" id="check" autocomplete="off">
       <div class="ask">
         <label class="sr" for="q">Ask Foresyte</label>
-        <textarea id="q" name="q" rows="2" required placeholder="Paste a link or ask: is this a trap? $50 on Yes"></textarea>
+        <textarea id="q" name="q" rows="2" required placeholder="SOL 15x long $500, a Solana wallet, or a Polymarket link + $50 on Yes"></textarea>
         <button class="send" id="go" type="submit" aria-label="Check it"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h13M12 5l7 7-7 7"/></svg></button>
       </div>
     </form>
@@ -385,8 +419,24 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
 
 <section id="traps" class="p2">
   <h2>Previously Recorded Traps</h2>
-  <p class="sub">Documented Polymarket losses &amp; Foresyte risk mapping vectors</p>
+  <p class="sub">Documented perp and prediction market losses, and what Foresyte checks for each</p>
   <div class="cases">
+    <article class="card trap">
+      <p class="where">Crypto perps, October 10&ndash;11, 2025</p>
+      <p class="big num">$19B</p>
+      <h3>One day, 1.6M traders liquidated</h3>
+      <p class="cap">A tariff shock hit a market sitting on record leverage, and over $19 billion of leveraged positions were force-closed in 24 hours by CoinGlass's count, most of them longs<br>Positions that looked safe against a normal day were inside the move</p>
+      <p class="fix"><b>Foresyte</b> compares your liquidation distance after 24h and 72h of borrow fees with the live 24h swing, and tells you the exact USDC top-up or leverage cap that clears 1.5x that swing</p>
+      <a class="src-l" href="https://decrypt.co/343941">Source: Decrypt&#8202;${ARROW_OUT}</a>
+    </article>
+    <article class="card trap">
+      <p class="where">Mango Markets on Solana, 2022</p>
+      <p class="big num">$114M</p>
+      <h3>One price feed, pushed</h3>
+      <p class="cap">An attacker pumped the thin MNGO market that Mango's oracle read, borrowed against the inflated collateral and drained about $114M, leaving the protocol insolvent<br>A single venue's price was trusted as the truth</p>
+      <p class="fix"><b>Foresyte</b> never trusts one feed: Binance and Coinbase must agree with each other and with Jupiter within 1%, and data older than 60 seconds fails closed to TRAP</p>
+      <a class="src-l" href="https://www.theblock.co/post/176445/hacker-steals-over-100-million-from-mango-markets">Source: The Block&#8202;${ARROW_OUT}</a>
+    </article>
     <article class="card trap">
       <p class="where">Strategy bitcoin market, 2026</p>
       <p class="big num">$3.8M</p>
@@ -467,32 +517,71 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
 <section id="proof" class="p5">
   <h2>Log</h2>
   <div class="stats">
-    <div><b class="num">60</b><span>unit tests</span></div>
+    <div><b class="num">91</b><span>unit tests</span></div>
     <div><b class="num" id="paid-count">0</b><span>paid scans</span></div>
     <div><b class="num" id="wallet-count">0</b><span>different wallets</span></div>
-    <div><b class="num">0</b><span>keys needed</span></div>
+    <div><b class="num">0</b><span>keys held</span></div>
   </div>
   <div class="card ledger" id="ledger"><p class="empty">No paid scans yet, each one shows up here with its ${chain} transaction</p></div>
-  <details class="card dev" id="agents">
-    <summary>For developers and agents <span>Show</span></summary>
+  <h3 style="margin-top:36px;font-size:20px">Built before vs built during the hackathon</h3>
+  <div class="scroll"><table class="truth">
+    <thead><tr><th scope="col">Part</th><th scope="col">When</th><th scope="col">What is proven</th></tr></thead>
+    <tbody>
+      <tr><td>Polymarket trap check, deep scan, x402 paywall, PayBox plugin</td><td>Before (PayBox &times; MoonPay hackathon)</td><td>61 unit tests, live paid scans in the Log</td></tr>
+      <tr><td>Jupiter Perps firewall: liquidation creep now/24h/72h, 24h swing stress, safe top-up and leverage cap</td><td>During</td><td>Pure math, unit tested; live Solana Mainnet data from perps-api.jup.ag</td></tr>
+      <tr><td>Dual-venue fail-closed price guard (Binance + Coinbase vs Jupiter)</td><td>During</td><td>Unit tested for stale, divergent and missing prices</td></tr>
+      <tr><td>SPL ApproveChecked margin reserve + Revoke kill switch</td><td>During</td><td>Bytes checked against @solana/spl-token in tests; unsigned, your wallet signs</td></tr>
+      <tr><td>Predict pm-AMM hedge quote and swap builder (GV1FM&hellip;N16y)</td><td>During</td><td>Quote math tested against @pm-amm/sdk; swap tx built for Devnet</td></tr>
+      <tr><td>Polymarket barrier hedge on the real CLOB book</td><td>During</td><td>Reuses the tested book walker; returns nothing when no market matches</td></tr>
+      <tr><td>MCP tools, agent watchlist, paid /api/perp-audit</td><td>During</td><td>4 tools in the plugin; watchlist returns ALERT / OK and can call a webhook</td></tr>
+    </tbody>
+  </table></div>
+  <p class="sub" style="margin-top:14px">Not claimed: Foresyte does not open, close or top up positions itself, does not run a keeper, and does not create pm-AMM markets for you. Hedge quotes are estimates until your wallet signs.</p>
+</section>
+
+<section id="agents" class="p4">
+  <h2>For agents and developers</h2>
+  <p class="sub">Most traders won't watch a chart all night. Point your agent at Foresyte and it checks the trade, watches the wallet and hands back a transaction to sign</p>
+  <div class="agents-grid">
+    <div class="card"><h3>MCP server</h3><p>Claude, Cursor, PayBox or any MCP client. Tools: perp_trap_check, perp_wallet_watch, build_spl_guard, perp_deep_audit, plus the Polymarket tools</p>
+      <div class="copyblock"><pre id="mcp-config">{
+  "mcpServers": {
+    "foresyte": {
+      "command": "npx",
+      "args": ["-y", "tsx", "src/plugin.ts"],
+      "cwd": "/path/to/foresyte",
+      "env": { "FORESYTE_URL": "${url}" }
+    }
+  }
+}</pre><button class="pill ghost small" type="button" data-copy="mcp-config">Copy</button></div></div>
+    <div class="card"><h3>x402 perp firewall</h3><p>Bots pay ${price} USDC on Solana per call and get ALLOW, CAUTION or TRAP with the full ladder and hedges</p>
+      <div class="copyblock"><pre id="x402-curl">curl -i "${url}/api/perp-audit?asset=SOL&amp;side=LONG&amp;collateral=500&amp;leverage=15"
+# 402 Payment Required: pay with any x402 client, e.g. @x402/fetch</pre><button class="pill ghost small" type="button" data-copy="x402-curl">Copy</button></div></div>
+  </div>
+  <div class="card dev" style="margin-top:16px">
     <div class="endpoints">
-      <div class="row"><code>GET /api/check?market=&amp;outcome=&amp;stake=</code><span class="p">Free</span><span>Quick check as JSON</span></div>
-      <div class="row"><code>POST /api/code</code><span class="p">Free</span><span>Link to request code and prompt</span></div>
-      <div class="row"><code>GET /api/deep-scan?code=FSY-…</code><span class="p paid">${price}</span><span>402, pay, then the report</span></div>
+      <div class="row"><code>GET /api/perp-check?asset=SOL&amp;side=LONG&amp;collateral=500&amp;leverage=15</code><span class="p">Free</span><span>Live Jupiter trap check, hedges</span></div>
+      <div class="row"><code>GET /api/perp-wallet/:address</code><span class="p">Free</span><span>Open Jupiter Perps positions, at risk or not</span></div>
+      <div class="row"><code>POST /api/perp-guard-tx</code><span class="p">Free</span><span>Unsigned SPL ApproveChecked + Revoke</span></div>
+      <div class="row"><code>POST /api/pm-amm/quote &middot; /api/pm-amm/build-swap</code><span class="p">Free</span><span>Predict pm-AMM quote and unsigned swap</span></div>
+      <div class="row"><code>POST /api/watch &middot; GET /api/watch/:id/check</code><span class="p">Free</span><span>Agent watchlist, ALERT / OK, webhook</span></div>
+      <div class="row"><code>GET /api/perp-audit</code><span class="p paid">${price}</span><span>402, pay, then the firewall verdict</span></div>
+      <div class="row"><code>GET /api/check &middot; POST /api/code &middot; GET /api/deep-scan</code><span class="p">Free / ${price}</span><span>Polymarket trap check and deep scan</span></div>
       <div class="row"><code>GET /api/proof</code><span class="p">Free</span><span>Paid scans with transactions</span></div>
     </div>
-    <div class="copyrow" style="margin-top:16px"><pre id="agent-prompt">@PayBox run the Foresyte plugin's trap_check on &lt;Polymarket link&gt; for $50</pre><button class="pill ghost small" type="button" data-copy="agent-prompt">Copy</button></div>
-  </details>
+  </div>
 </section>
 
 <section id="faq" class="p6">
   <h2>FAQ</h2>
   <div class="faq">
+    <details><summary>How does the perp check work?</summary><p>Foresyte reads Jupiter Perps on Solana Mainnet: price, 24h high and low, open fee and the hourly borrow rate. It works out where you get liquidated now, after 24 hours and after 72 hours of borrow fees, compares that with today's high-to-low swing, and tells you the USDC top-up or the leverage cap that keeps you outside 1.5x that swing</p></details>
+    <details><summary>What does the SPL margin guard do?</summary><p>It is a standard SPL Token ApproveChecked: your own keeper or agent wallet may move up to a cap of your USDC to top up margin, nothing more. Revoke removes it on-chain any time, even if Foresyte is offline. Your wallet signs both, Foresyte never holds keys</p></details>
     <details><summary>Is this financial advice?</summary><p>No, Foresyte shows how a market looks right now (who is buying, what you'd get back, how the rules decide it) and the call is yours, you can still lose your whole stake</p></details>
     <details><summary>Polymarket already shows a price, why isn't that enough?</summary><p>That price is for a small amount, a bigger buy eats through the cheap contracts and costs more, and selling pays less when few people are buying, Foresyte works it out at your exact amount</p></details>
     <details><summary>Where do the numbers come from?</summary><p>Polymarket's public data, read the moment you ask, nothing is cached and the AI never makes up a number</p></details>
     <details><summary>What is the 3-day rule?</summary><p>In the last 3 days of a market buyers tend to vanish and the rules start deciding it, so Foresyte flags any risky market inside that window</p></details>
-    <details><summary>Will it alert me while I hold a position?</summary><p>Not in the background yet, ask your agent to check your positions any time and always before you sell</p></details>
+    <details><summary>Will it alert me while I hold a position?</summary><p>For Jupiter Perps, yes: arm a watch with your wallet and a buffer floor, and your agent or a cron polls one URL that answers ALERT or OK and can call your webhook. For Polymarket, ask your agent to check your positions</p></details>
     <details><summary>How do I pay ${price}?</summary><p>Paste the prompt in your AI chat with PayBox connected, it shows the price, you approve in PayBox and USDC moves on ${chain} over x402, no account or card, and if the scan can't run you aren't charged</p></details>
     <details><summary>Can my own agent pay?</summary><p>Yes, any agent with an x402 wallet can call the Full Audit link and pay for itself</p></details>
     <details><summary>What do you keep about me?</summary><p>No accounts, no cookies and no trackers, request codes expire after 24 hours, and for each paid Full Audit the Log shows the market, the verdict and the public onchain payment with the wallet shortened</p></details>
@@ -504,13 +593,13 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
 <footer class="p6">
   <div class="wrap">
     <div class="top">
-      <div class="cta"><p>Know the worst case beforehand</p><a class="pill blue small" href="#try">Check a market</a></div>
+      <div class="cta"><p>Know the worst case beforehand</p><a class="pill blue small" href="#try">Check a trade</a></div>
       <div class="cols">
         <div><h4>Product</h4><ul><li><a href="#try">Free check</a></li><li><a href="#pricing">Full Audit</a></li><li><a href="https://app.paybox.sh/plugins">PayBox plugin</a></li></ul></div>
         <div><h4>Build</h4><ul><li><a href="/brand-kit">Brand Kit</a></li><li><a href="https://github.com/QijomoFav35/foresyte">GitHub</a></li></ul></div>
       </div>
     </div>
-    <p class="fine"><span class="flogo">${seal(22, "foot")}<span class="word">FORESYTE</span></span>&copy; 2026 Foresyte. All rights reserved<br><span class="legal">Analysis only, not financial advice. Prediction markets carry substantial risk, including total loss of your stake. Foresyte reads public market data only; it does not place trades, hold funds or ask for keys, and is not affiliated with Polymarket</span></p>
+    <p class="fine"><span class="flogo">${seal(22, "foot")}<span class="word">FORESYTE</span></span>&copy; 2026 Foresyte. All rights reserved<br><span class="legal">Analysis only, not financial advice. Prediction markets carry substantial risk, including total loss of your stake. Perps carry liquidation risk. Foresyte reads public market data only; it does not place trades, hold funds or ask for keys, and is not affiliated with Polymarket, Jupiter, Predict, Solflare or Phantom</span></p>
   </div>
 </footer>
 
@@ -633,9 +722,12 @@ $("check").addEventListener("submit", async (e) => {
   e.preventDefault();
   const f = fields();
   if (!f.text) return;
+  const perp = parsePerp(f.text);
+  const solWallet = !/https?:/i.test(f.text) && (f.text.match(/\\b[1-9A-HJ-NP-Za-km-z]{32,44}\\b/) || [])[0];
+  if (perp || solWallet) { add("me", esc(f.text)); $("q").value = ""; if (perp) runPerp(perp); else runWallet(solWallet); return; }
   add("me", esc(f.text.replace(f.market, "").trim() || "Is this a trap?") + (f.market ? "<small>" + esc(shortLink(f.market)) + "</small>" : ""));
   $("q").value = "";
-  if (!f.market) { showError({ error: "Paste a Polymarket link so I know which market to check" }); return; }
+  if (!f.market) { showError({ error: "Try a perp like SOL 15x long $500, a Solana wallet address, or a Polymarket link" }); return; }
   const wait = typing();
   $("go").disabled = true;
   try {
@@ -647,6 +739,158 @@ $("check").addEventListener("submit", async (e) => {
   } catch { showError({ error: "Couldn't reach Foresyte, check your connection and try again" }, wait); }
   $("go").disabled = false;
 });
+
+
+// ───────── Perps (built for the Solana Perps & Prediction Markets hackathon) ─────────
+const pct = (x, d) => x == null || !isFinite(x) ? "n/a" : (x * 100).toFixed(d == null ? 2 : d) + "%";
+const px = (n) => n == null || !isFinite(n) ? "n/a" : "$" + (n >= 1000 ? Math.round(n).toLocaleString("en-US") : Number(n).toFixed(n >= 10 ? 2 : 4));
+let wallet = null;
+const MAINNET_RPC = "https://api.mainnet-beta.solana.com", DEVNET_RPC = "https://api.devnet.solana.com";
+
+function parsePerp(text) {
+  const t = text.toLowerCase();
+  const asset = /\\b(sol|solana)\\b/.test(t) ? "SOL" : /\\b(btc|bitcoin)\\b/.test(t) ? "BTC" : /\\b(eth|ether|ethereum)\\b/.test(t) ? "ETH" : null;
+  const side = /\\bshort\\b/.test(t) ? "SHORT" : /\\blong\\b/.test(t) ? "LONG" : null;
+  const lev = t.match(/(\\d+(?:\\.\\d+)?)\\s*x\\b/);
+  if (!asset || !side || !lev) return null;
+  const amt = t.replace(lev[0], " ").match(/\\$?\\s*(\\d[\\d,]*(?:\\.\\d+)?)/);
+  return { asset, side, leverage: Number(lev[1]), collateral: amt ? Number(amt[1].replace(/,/g, "")) : 100 };
+}
+
+function fact(label, value, note) { return '<div class="fact"><span>' + esc(label) + "</span><b>" + value + "</b>" + (note ? "<small>" + note + "</small>" : "") + "</div>"; }
+
+function perpHtml(d) {
+  const a = d.assessment, pm = d.hedges.pmAmm, poly = d.hedges.polymarket;
+  const top = Math.ceil(a.safeTopUpUsdc);
+  return '<p class="tag-l">' + esc(a.asset) + " " + esc(a.side) + " " + a.leverage + "x, $" + esc(a.collateralUsdc) + " collateral, $" + Math.round(a.sizeUsd).toLocaleString("en-US") + " size on Jupiter Perps</p>" +
+    '<p class="verdict ' + esc(d.verdict) + '">' + esc(d.headline) + "</p>" +
+    '<ul class="why2">' + a.reasons.map((r) => "<li>" + esc(r) + "</li>").join("") + "</ul>" +
+    '<div class="facts">' +
+      fact("Jupiter live price", px(a.entryPrice), "guard " + (d.oracle.guardPassed ? '<span class="ok-l">passed</span>' : '<span class="bad-l">failed</span>')) +
+      fact("Liq creep now → 72h", px(a.liqPrice.now) + " &rarr; " + px(a.liqPrice.h72), pct(a.distanceToLiqPct.now) + " &rarr; " + pct(a.distanceToLiqPct.h72) + " away") +
+      fact("Buffer vs 24h range", pct(a.distanceToLiqPct.h72) + " / " + pct(a.range24hPct), "touch odds 72h " + pct(a.touchProbability.h72, 1)) +
+      fact("Safe top-up", top > 0 ? "$" + top.toLocaleString("en-US") : "None needed", "clears 1.5x swing at 72h") +
+      fact("Safe leverage cap", a.safeLeverageCap + "x", "at this collateral") +
+      fact("24h break-even", px(a.allInBreakEven24h), "fees + 24h borrow") +
+    "</div>" +
+    '<div class="hedge"><h4>Predict pm-AMM tail hedge</h4>' +
+      'Binary "' + esc(pm.marketName) + '" seeded at ' + (pm.seedPriceBps / 100).toFixed(1) + "% (Foresyte's liquidation odds). $" + esc(pm.amountInUsdc) + " buys " + pm.sharesOut.toFixed(2) + " YES, pays " + pm.payoutMultiple.toFixed(2) + "x if the level is hit. 2% fee included, L<sub>eff</sub> = L<sub>0</sub>&radic;(T&minus;t)" +
+      '<div class="acts"><button class="pill ghost small" type="button" data-pm>Find a live pm-AMM market on Devnet</button></div><div data-pmout></div></div>' +
+    '<div class="hedge"><h4>Polymarket hedge, live CLOB book</h4>' +
+      (poly ? '<a href="' + esc(poly.link) + '" target="_blank" rel="noopener">' + esc(poly.question) + "</a><br>$" + esc(poly.stakeUsdc) + " on " + esc(poly.outcome) + " fills at " + Number(poly.fillPrice).toFixed(3) + (poly.slippagePct != null ? " (" + pct(poly.slippagePct, 1) + " slippage)" : "") + ", pays " + poly.payoutMultiple.toFixed(2) + "x if hit" + (poly.filled ? "" : ". The book can't take the whole amount")
+        : "No liquid Polymarket price-barrier market matches this level right now, so none is shown") + "</div>" +
+    '<div class="hedge"><h4>SPL margin guard</h4>Let your own keeper or agent wallet move up to <b>$' + Math.max(top, 10) + "</b> USDC, nothing more. Revoke any time, on-chain." +
+      '<div class="acts"><input data-delegate placeholder="Keeper or agent wallet (delegate)" aria-label="Delegate wallet"><button class="pill blue small" type="button" data-guard="' + Math.max(top, 10) + '">Sign SPL margin guard</button><button class="pill ghost small" type="button" data-revoke>1-tap SPL Revoke</button></div><div data-guardout></div></div>' +
+    '<div class="acts"><button class="pill ghost small" type="button" data-watch>Arm agent watchlist alert</button></div><div data-watchout></div>' +
+    '<p class="meta">Live from ' + esc(d.source.jupiter) + ", price guard: " + esc(d.oracle.reason) + "<br>Checked " + new Date(d.checkedAt).toLocaleTimeString() + ". Not financial advice</p>";
+}
+
+async function api(path, body) {
+  const res = await fetch(path, body ? { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body) } : { headers: { accept: "application/json" } });
+  const d = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(d.error || "Request failed (" + res.status + ")");
+  return d;
+}
+
+async function ensureWallet() {
+  if (wallet) return wallet;
+  if (!window.FsWallet) throw new Error("Wallet script is still loading, try again");
+  wallet = await window.FsWallet.connect();
+  const b = $("wallet"); b.classList.add("on"); b.querySelector("span").textContent = wallet.name + " " + wallet.publicKey.slice(0, 4) + "…" + wallet.publicKey.slice(-4);
+  return wallet;
+}
+
+function inspector(g) {
+  const show = (t) => t.kind + "  opcode " + t.opcode + "  program " + t.programId + "\\ndata " + t.dataHex + "\\n" + t.accounts.map((a) => "  " + a.name + ": " + a.pubkey + (a.signer ? " (signer)" : "") + (a.writable ? " (writable)" : "")).join("\\n") + "\\nwire size " + t.wireSizeBytes + " / " + t.maxTxBytes + " bytes";
+  return '<details class="inspect"><summary>Inspect raw Solana instructions</summary><pre>cap ' + esc(g.capUsdc) + " USDC = " + esc(g.capRawUnits) + " raw units (6 decimals)\\nyour USDC account " + esc(g.ownerUsdcAta) + "\\n\\n" + esc(show(g.approve)) + "\\n\\n" + esc(show(g.revoke)) + "</pre></details>";
+}
+
+function wirePerp(el, d) {
+  const a = d.assessment;
+  el.querySelector("[data-guard]").addEventListener("click", async (e) => {
+    const out = el.querySelector("[data-guardout]"), btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const w = await ensureWallet();
+      const delegate = el.querySelector("[data-delegate]").value.trim();
+      const g = await api("/api/perp-guard-tx", { owner: w.publicKey, delegate, capUsdc: Number(btn.dataset.guard) });
+      out.innerHTML = inspector(g) + '<p class="meta">Approve your wallet prompt to sign</p>';
+      const sig = await window.FsWallet.signAndSend(g.approve.txBase64, MAINNET_RPC);
+      out.innerHTML = inspector(g) + '<p class="meta ok-l">Signed. <a href="https://solscan.io/tx/' + esc(sig) + '" target="_blank" rel="noopener">View on Solscan</a></p>';
+    } catch (err) { out.innerHTML += '<p class="err">' + esc(err.message) + "</p>"; }
+    btn.disabled = false;
+  });
+  el.querySelector("[data-revoke]").addEventListener("click", async (e) => {
+    const out = el.querySelector("[data-guardout]"), btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const w = await ensureWallet();
+      const delegate = el.querySelector("[data-delegate]").value.trim() || "4qXyczAr5DuBVaHUwmZT5Xt6hgQ6RwqBYcFGtrv8QEph";
+      const g = await api("/api/perp-guard-tx", { owner: w.publicKey, delegate, capUsdc: 1 });
+      const sig = await window.FsWallet.signAndSend(g.revoke.txBase64, MAINNET_RPC);
+      out.innerHTML = '<p class="meta ok-l">Revoked. <a href="https://solscan.io/tx/' + esc(sig) + '" target="_blank" rel="noopener">View on Solscan</a></p>';
+    } catch (err) { out.innerHTML = '<p class="err">' + esc(err.message) + "</p>"; }
+    btn.disabled = false;
+  });
+  el.querySelector("[data-watch]").addEventListener("click", async (e) => {
+    const out = el.querySelector("[data-watchout]");
+    try {
+      const w = await ensureWallet();
+      const r = await api("/api/watch", { wallet: w.publicKey, minBufferPct: Math.max(2, Math.round(a.range24hPct * 100)) });
+      out.innerHTML = '<p class="meta">Watch armed for ' + esc(w.publicKey.slice(0, 4) + "…" + w.publicKey.slice(-4)) + " at a " + r.minBufferPct + "% buffer floor. Your agent polls:<br><code>" + esc(r.checkUrl) + "</code></p>";
+    } catch (err) { out.innerHTML = '<p class="err">' + esc(err.message) + "</p>"; }
+  });
+  el.querySelector("[data-pm]").addEventListener("click", async (e) => {
+    const out = el.querySelector("[data-pmout]"), btn = e.currentTarget;
+    btn.disabled = true;
+    try {
+      const m = await api("/api/pm-amm/markets");
+      if (!m.markets.length) { out.innerHTML = '<p class="meta">' + esc(m.note || "No open pm-AMM markets on Devnet right now") + "</p>"; return; }
+      out.innerHTML = '<div class="acts">' + m.markets.slice(0, 4).map((x) => '<button class="pill ghost small" type="button" data-mk="' + esc(x.pubkey) + '">' + esc(x.name) + " &middot; YES " + pct(x.priceYes, 0) + "</button>").join("") + '</div><p class="meta">Tap one to buy $5 YES on Devnet with your wallet</p>';
+      out.querySelectorAll("[data-mk]").forEach((b) => b.addEventListener("click", async () => {
+        try {
+          const w = await ensureWallet();
+          const t = await api("/api/pm-amm/build-swap", { user: w.publicKey, market: b.dataset.mk, side: "yes", amountUsdc: 5 });
+          const sig = await window.FsWallet.signAndSend(t.txBase64, DEVNET_RPC);
+          out.innerHTML += '<p class="meta ok-l">Swap sent (' + t.wireSizeBytes + " bytes, min out " + esc(t.quote.minOutputRaw) + '). <a href="https://solscan.io/tx/' + esc(sig) + '?cluster=devnet" target="_blank" rel="noopener">View on Solscan</a></p>';
+        } catch (err) { out.innerHTML += '<p class="err">' + esc(err.message) + " (switch your wallet to Devnet and hold Devnet USDC)</p>"; }
+      }));
+    } catch (err) { out.innerHTML = '<p class="err">' + esc(err.message) + "</p>"; }
+    btn.disabled = false;
+  });
+}
+
+async function runPerp(p) {
+  const wait = typing();
+  $("go").disabled = true;
+  try {
+    const d = await api("/api/perp-check?" + new URLSearchParams({ asset: p.asset, side: p.side, collateral: String(p.collateral), leverage: String(p.leverage) }));
+    wait.className = "msg bot"; wait.innerHTML = perpHtml(d); wirePerp(wait, d);
+    log.scrollTop = wait.closest(".line").offsetTop - log.offsetTop - 8;
+  } catch (err) { showError({ error: err.message }, wait); log.scrollTop = log.scrollHeight; }
+  $("go").disabled = false;
+}
+
+async function runWallet(addr) {
+  const wait = typing();
+  try {
+    const d = await api("/api/perp-wallet/" + encodeURIComponent(addr));
+    wait.className = "msg bot";
+    wait.innerHTML = d.rows.length === 0
+      ? "<p>No open Jupiter Perps positions for <code>" + esc(addr.slice(0, 4) + "…" + addr.slice(-4)) + "</code></p><p class=\\"next\\">Try a trade instead, like SOL 15x long $500</p>"
+      : '<p class="tag-l">' + d.count + " open Jupiter Perps position" + (d.count === 1 ? "" : "s") + "</p>" +
+        '<p class="verdict ' + (d.alerts ? "TRAP" : "ALLOW") + '">' + (d.alerts ? d.alerts + " need attention." : "All clear of today's swing.") + "</p>" +
+        '<div class="facts">' + d.rows.map((r) => fact(r.position.asset + " " + r.position.side + " " + r.position.leverage.toFixed(1) + "x", pct(r.distanceToLiqPct) + " to liq", (r.alert ? '<span class="bad-l">ALERT</span> ' : "") + "72h " + pct(r.distanceAfter72hPct) + ", swing " + pct(r.range24hPct) + (r.safeTopUpUsdc > 0 ? ", top up $" + Math.ceil(r.safeTopUpUsdc) : ""))).join("") + "</div>" +
+        '<p class="meta">Checked ' + new Date(d.checkedAt).toLocaleTimeString() + " against live Jupiter Perps</p>";
+  } catch (err) { showError({ error: err.message }, wait); }
+  log.scrollTop = log.scrollHeight;
+}
+
+$("wallet").addEventListener("click", async () => {
+  try { const w = await ensureWallet(); add("me", "Scan my wallet"); runWallet(w.publicKey); }
+  catch (err) { add("bot", '<p class="err">' + esc(err.message) + "</p>"); }
+});
+document.querySelectorAll("[data-send]").forEach((b) => b.addEventListener("click", () => { $("q").value = b.dataset.send; $("check").requestSubmit(); }));
 
 document.querySelectorAll("[data-fill]").forEach((b) => b.addEventListener("click", () => {
   $("q").value = b.dataset.fill; $("q").focus();
@@ -688,7 +932,6 @@ async function deepScanCode(btn) {
   finally { btn.disabled = false; }
 }
 
-document.getElementById("agents").addEventListener("toggle", (e) => { e.currentTarget.querySelector("summary span").textContent = e.currentTarget.open ? "Hide" : "Show"; });
 document.querySelectorAll("[data-copy]").forEach((b) => b.addEventListener("click", () => copy($(b.dataset.copy).textContent, b)));
 
 fetch("/api/proof", { headers: { accept: "application/json" } }).then((r) => r.json()).then((d) => {

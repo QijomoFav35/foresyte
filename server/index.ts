@@ -14,7 +14,8 @@ import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import { facilitator } from "@payai/facilitator";
 import { BASE, CHAIN_NAME, FACILITATOR_URL, PAY_TO_BASE, PAY_TO_SOLANA, PORT, PUBLIC_URL, SCAN_PRICE, SOLANA, explorerFor } from "./config.ts";
-import { STORE_KIND, getRequest, paidScans, recordPaid, saveRequest } from "./store.ts";
+import { STORE_KIND, getRequest, getWatch, paidScans, recordPaid, saveRequest, saveWatch } from "./store.ts";
+import { perpRoutes, perpAuditGuard, perpAuditHandler } from "./perp.ts";
 import { UserError, fullScan, parseRequest, quickCheck } from "./scan.ts";
 import { agentPrompt, normalizeCode, type ScanRequest } from "../src/lib/codes.ts";
 import { landingPage } from "./page.ts";
@@ -31,7 +32,7 @@ const CSP = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com",
   "img-src 'self' data:",
-  "connect-src 'self'",
+  "connect-src 'self' https://api.mainnet-beta.solana.com https://api.devnet.solana.com",
   "frame-ancestors 'none'",
   "base-uri 'none'",
   "form-action 'self'",
@@ -104,6 +105,14 @@ const manifest = () => ({
     code: { method: "POST", url: `${PUBLIC_URL}/api/code`, body: { market: "<link>", outcome: "<optional>", stake: 50 }, price: "free" },
     deepScan: { method: "GET", url: `${PUBLIC_URL}/api/deep-scan?code=<FSY-XXXXXX>  or  ?market=<link>&outcome=&stake=`, price: SCAN_PRICE, payment: "x402" },
     proof: { method: "GET", url: `${PUBLIC_URL}/api/proof`, price: "free" },
+    perpCheck: { method: "GET", url: `${PUBLIC_URL}/api/perp-check?asset=SOL&side=LONG&collateral=500&leverage=15`, price: "free" },
+    perpWallet: { method: "GET", url: `${PUBLIC_URL}/api/perp-wallet/<solana wallet>`, price: "free" },
+    perpGuardTx: { method: "POST", url: `${PUBLIC_URL}/api/perp-guard-tx`, body: { owner: "<wallet>", delegate: "<keeper wallet>", capUsdc: 50 }, price: "free" },
+    pmAmmQuote: { method: "POST", url: `${PUBLIC_URL}/api/pm-amm/quote`, body: { initialPriceBps: 3000, amountUsdc: 25 }, price: "free" },
+    pmAmmBuildSwap: { method: "POST", url: `${PUBLIC_URL}/api/pm-amm/build-swap`, body: { user: "<wallet>", market: "<pm-AMM market>", side: "yes", amountUsdc: 5 }, price: "free" },
+    watch: { method: "POST", url: `${PUBLIC_URL}/api/watch`, body: { wallet: "<solana wallet>", minBufferPct: 8, webhookUrl: "<optional https url>" }, price: "free" },
+    watchCheck: { method: "GET", url: `${PUBLIC_URL}/api/watch/<id>/check`, price: "free" },
+    perpAudit: { method: "GET", url: `${PUBLIC_URL}/api/perp-audit?asset=SOL&side=LONG&collateral=500&leverage=15`, price: SCAN_PRICE, payment: "x402" },
   },
   agentInstructions:
     "Call /api/check for a free verdict. For the full deep scan (exit ladder, largest size that can still exit, deadline window, risk read), call /api/deep-scan with x402. Show the person the 'report' field exactly as written.",
@@ -162,6 +171,8 @@ app.get("/api/proof", async (_req, res) => {
   });
 });
 
+perpRoutes(app, freeLimit, { getWatch, saveWatch, publicUrl: PUBLIC_URL, price: SCAN_PRICE });
+
 // ─────────────── Guard that runs BEFORE the paywall ───────────────
 // Nobody pays for a scan that can't run: bad codes and bad links are refused here, free.
 // Express app.get() also answers HEAD, which the x402 "GET" route doesn't cover, so only plain GET passes.
@@ -185,6 +196,8 @@ app.use("/api/deep-scan", freeLimit, async (req: WithScan, res, next) => {
   }
   next();
 });
+
+app.use("/api/perp-audit", freeLimit, perpAuditGuard);
 
 // Log why a payment was refused (no secrets: only the network, status and the payment service's reason)
 app.use("/api/deep-scan", (req, res, next) => {
@@ -220,6 +233,11 @@ app.use(
       "GET /api/deep-scan": {
         accepts,
         description: "Foresyte deep scan: exit ladder, largest size that can still exit, deadline window and a plain-English risk read for one Polymarket market",
+        mimeType: "application/json",
+      },
+      "GET /api/perp-audit": {
+        accepts,
+        description: "Foresyte perp firewall: ALLOW / CAUTION / TRAP verdict for a Jupiter Perps trade, multi-horizon liquidation ladder, walked Polymarket hedge and Predict pm-AMM hedge quote",
         mimeType: "application/json",
       },
     },
@@ -261,6 +279,8 @@ app.get("/api/deep-scan", async (req: WithScan, res) => {
     sendError(res, error); // an error status means the payment is not settled
   }
 });
+
+app.get("/api/perp-audit", (req, res) => perpAuditHandler(req, res, recordPaid, decodeSettlement));
 
 // ───────────────────────── Errors + start ─────────────────────────
 
