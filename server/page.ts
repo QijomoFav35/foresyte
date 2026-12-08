@@ -324,7 +324,7 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
 }
 
 /* perps (built for the Solana Perps & Prediction Markets hackathon) */
-.wallet-btn{gap:8px}.wallet-btn b{font-weight:700}.wallet-btn .sm{display:none}@media (max-width:640px){.wallet-btn .lg{display:none}.wallet-btn .sm{display:inline}.wallet-btn{padding:9px 13px}}
+.wallet-wrap{position:relative}.wallet-menu{position:absolute;right:0;top:calc(100% + 8px);min-width:230px;background:var(--raised);border:1px solid var(--line-hi);border-radius:14px;padding:6px;display:grid;z-index:30;box-shadow:0 12px 32px rgba(0,0,0,.5)}.wallet-menu[hidden]{display:none}.wallet-menu button{all:unset;cursor:pointer;padding:11px 12px;border-radius:10px;font:600 14px/1 Montserrat,sans-serif;color:#fff}.wallet-menu button:hover,.wallet-menu button:focus-visible{background:rgba(255,255,255,.07)}.wallet-menu [data-wout]{color:#ff6b76}.wallet-btn{gap:8px}.wallet-btn b{font-weight:700}.wallet-btn .sm{display:none}@media (max-width:640px){.wallet-btn .lg{display:none}.wallet-btn .sm{display:inline}.wallet-btn{padding:9px 13px}}
 .wallet-btn .dot{width:7px;height:7px;border-radius:50%;background:#3ecf8e;display:none}
 .wallet-btn.on .dot{display:inline-block}
 .verdict.ALLOW{color:#3ecf8e}.verdict.CAUTION{color:var(--careful)}.verdict.TRAP{color:var(--trap)}
@@ -362,7 +362,7 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
   <div class="wrap">
     <a class="mark" href="/" aria-label="Foresyte home">${seal(32, "nav")}<span class="word">FORESYTE</span></a>
     <div class="links"><a href="#try">Check a trade</a><a href="#traps">Traps</a><a href="#agents">Agents</a><a href="#proof">Proof</a><a href="#faq">FAQ</a></div>
-    <button class="pill blue small wallet-btn" id="wallet" type="button"><i class="dot"></i><span><b class="lg">Connect Solflare / Phantom</b><b class="sm">Connect wallet</b></span></button>
+    <div class="wallet-wrap"><button class="pill blue small wallet-btn" id="wallet" type="button" aria-haspopup="menu" aria-expanded="false"><i class="dot"></i><span><b class="lg">Connect Solflare / Phantom</b><b class="sm">Connect wallet</b></span></button><div class="wallet-menu" id="wallet-menu" role="menu" hidden><button type="button" role="menuitem" data-wscan>Scan my Jupiter positions</button><button type="button" role="menuitem" data-wcopy>Copy address</button><button type="button" role="menuitem" data-wout>Disconnect</button></div></div>
   </div>
 </nav>
 
@@ -830,7 +830,7 @@ function wirePerp(el, d) {
     btn.disabled = true;
     try {
       const w = await ensureWallet();
-      const delegate = el.querySelector("[data-delegate]").value.trim() || "4qXyczAr5DuBVaHUwmZT5Xt6hgQ6RwqBYcFGtrv8QEph";
+      const delegate = el.querySelector("[data-delegate]").value.trim() || "11111111111111111111111111111112";
       const g = await api("/api/perp-guard-tx", { owner: w.publicKey, delegate, capUsdc: 1 });
       const sig = await window.FsWallet.signAndSend(g.revoke.txBase64, MAINNET_RPC);
       out.innerHTML = '<p class="meta ok-l">Revoked. <a href="https://solscan.io/tx/' + esc(sig) + '" target="_blank" rel="noopener">View on Solscan</a></p>';
@@ -896,15 +896,28 @@ async function runWallet(addr) {
   log.scrollTop = log.scrollHeight;
 }
 
-// Connecting only connects. Scanning is a separate choice the person makes.
-function offerScan() {
-  const el = add("bot", "<p>" + esc(wallet.name) + " connected: <code>" + esc(wallet.publicKey.slice(0, 4) + "…" + wallet.publicKey.slice(-4)) + '</code></p><div class="acts"><button class="pill ghost small" type="button" data-scanme>Scan my Jupiter positions</button></div>');
-  el.querySelector("[data-scanme]").addEventListener("click", (e) => { e.currentTarget.disabled = true; add("me", "Scan my Jupiter positions"); runWallet(wallet.publicKey); });
+// Not connected: the button connects. Connected: it opens a menu with Disconnect. Nothing is sent to the chat.
+const menu = $("wallet-menu");
+function setMenu(open) { menu.hidden = !open; $("wallet").setAttribute("aria-expanded", String(open)); }
+function showDisconnected() {
+  const b = $("wallet"); b.classList.remove("on");
+  b.querySelector("span").innerHTML = '<b class="lg">Connect Solflare / Phantom</b><b class="sm">Connect wallet</b>';
 }
-$("wallet").addEventListener("click", async () => {
-  try { await ensureWallet(); offerScan(); }
+$("wallet").addEventListener("click", async (e) => {
+  e.stopPropagation();
+  if (wallet) { setMenu(menu.hidden); return; }
+  try { await ensureWallet(); }
   catch (err) { add("bot", '<p class="err">' + esc(err.message) + "</p>"); }
 });
+menu.querySelector("[data-wout]").addEventListener("click", async () => {
+  setMenu(false);
+  await window.FsWallet.disconnect();
+  wallet = null; showDisconnected();
+});
+menu.querySelector("[data-wcopy]").addEventListener("click", (e) => { copy(wallet.publicKey, e.currentTarget); setTimeout(() => setMenu(false), 600); setTimeout(() => { e.currentTarget.textContent = "Copy address"; }, 900); });
+menu.querySelector("[data-wscan]").addEventListener("click", () => { setMenu(false); add("me", "Scan my Jupiter positions"); runWallet(wallet.publicKey); });
+document.addEventListener("click", (e) => { if (!menu.hidden && !e.target.closest(".wallet-wrap")) setMenu(false); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") setMenu(false); });
 // After a reload, quietly restore a wallet that already trusts this site
 addEventListener("load", () => setTimeout(async () => {
   if (wallet || !window.FsWallet?.reconnect) return;

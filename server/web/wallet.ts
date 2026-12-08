@@ -37,6 +37,11 @@ async function reconnect(): Promise<{ name: string; publicKey: string } | null> 
   } catch { return null; }
 }
 
+async function disconnect(): Promise<void> {
+  try { await current?.p.disconnect?.(); } catch {}
+  current = null;
+}
+
 async function signAndSend(txBase64: string, rpc: string): Promise<string> {
   if (!current) await connect();
   const tx = Transaction.from(Buffer.from(txBase64, "base64"));
@@ -50,4 +55,4 @@ async function signAndSend(txBase64: string, rpc: string): Promise<string> {
   return new Connection(rpc, "confirmed").sendRawTransaction(signed.serialize());
 }
 
-(window as any).FsWallet = { connect, reconnect, signAndSend, available: () => pick()?.name ?? null };
+(window as any).FsWallet = { connect, reconnect, disconnect, signAndSend, available: () => pick()?.name ?? null };
