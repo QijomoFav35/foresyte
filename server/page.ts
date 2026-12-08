@@ -758,7 +758,7 @@ function parsePerp(text) {
 }
 
 // On-chain pm-AMM names are capped at 32 bytes, so creators write ">" and "<". Show them in words.
-function plainName(n) { return String(n).replace(/\s*>=\s*/g, " at or above ").replace(/\s*<=\s*/g, " at or below ").replace(/\s*>\s*/g, " above ").replace(/\s*<\s*/g, " below ").replace(/\s*@\s*/g, " at ").replace(/\s+/g, " ").trim(); }
+function plainName(n) { return String(n).replace(/ *>= */g, " at or above ").replace(/ *<= */g, " at or below ").replace(/ *> */g, " above ").replace(/ *< */g, " below ").replace(/ *@ */g, " at ").replace(/  +/g, " ").trim(); }
 function fact(label, value, note) { return '<div class="fact"><span>' + esc(label) + "</span><b>" + value + "</b>" + (note ? "<small>" + note + "</small>" : "") + "</div>"; }
 
 function perpHtml(d) {
