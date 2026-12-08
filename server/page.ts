@@ -852,8 +852,8 @@ function wirePerp(el, d) {
       const strikeOf = (x) => { const mm = plainName(x.name).replace(/,/g, "").match(/[$]?([0-9]+[.]?[0-9]*)/); return mm ? Number(mm[1]) : NaN; };
       const score = (x) => { const n = plainName(x.name).toLowerCase(); return (n.toUpperCase().includes(a.asset) ? 4 : 0) + (n.includes(want) ? 2 : 0); };
       const gap = (x) => { const k = strikeOf(x); return isFinite(k) ? Math.abs(k - a.hedgeStrike) / a.hedgeStrike : 9; };
-      m.markets.sort((x, y) => score(y) - score(x) || gap(x) - gap(y));
-      out.innerHTML = '<div class="acts">' + m.markets.slice(0, 6).map((x) => '<button class="pill ghost small" type="button" data-mk="' + esc(x.pubkey) + '">' + esc(plainName(x.name)) + " &middot; YES " + pct(x.priceYes, 0) + "</button>").join("") + '</div><p class="meta">Tap one to buy $5 YES on Devnet with your wallet</p>';
+      m.markets.sort((x, y) => (y.featured ? 1 : 0) - (x.featured ? 1 : 0) || score(y) - score(x) || gap(x) - gap(y));
+      out.innerHTML = '<div class="acts">' + m.markets.slice(0, 6).map((x) => '<button class="pill ghost small" type="button" data-mk="' + esc(x.pubkey) + '">' + (x.featured ? "Foresyte hedge: " : "") + esc(plainName(x.name)) + " &middot; YES " + pct(x.priceYes, 0) + "</button>").join("") + '</div><p class="meta">Tap one to buy $5 YES on Devnet with your wallet</p>';
       out.querySelectorAll("[data-mk]").forEach((b) => b.addEventListener("click", async () => {
         try {
           const w = await ensureWallet();

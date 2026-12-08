@@ -108,6 +108,27 @@ function decodeName(n: number[] | string): string {
   return Buffer.from(n.filter((b) => b !== 0)).toString("utf8");
 }
 
+// Markets created by scripts/devnet-hedge-market.ts, fetched by address and shown first.
+export const FEATURED_MARKETS = (process.env.PM_AMM_FEATURED || "6eWT2hS14GxHzhvx5y8yo7RdaTJjptZ7dRtZ1E3B7vvX").split(",").map((x) => x.trim()).filter(Boolean);
+
+export async function fetchFeaturedMarkets(network: "devnet" | "mainnet" = "devnet"): Promise<(LiveMarket & { featured: true })[]> {
+  const c = client(network);
+  const now = Math.floor(Date.now() / 1000);
+  const m = pmAmmMath();
+  const out: (LiveMarket & { featured: true })[] = [];
+  for (const addr of FEATURED_MARKETS) {
+    const timeout = new Promise<null>((res) => setTimeout(() => res(null), MARKETS_TIMEOUT_MS));
+    const a: any = await Promise.race([c.fetchMarket(new web3.PublicKey(addr)).catch(() => null), timeout]);
+    if (!a) continue;
+    const endTs = Number(a.endTs.toString());
+    if (a.resolved || endTs <= now) continue;
+    const lZero = toNum(a.lZero), reserveYes = toNum(a.reserveYes), reserveNo = toNum(a.reserveNo);
+    const lEff = effectiveLiquidity(lZero, endTs, now);
+    out.push({ pubkey: addr, name: decodeName(a.name), endTs, resolved: false, reserveYes, reserveNo, lZero, priceYes: lEff > 0 ? m.priceFromReserves(reserveYes, reserveNo, lEff) : 0.5, featured: true });
+  }
+  return out;
+}
+
 export async function listOpenMarkets(network: "devnet" | "mainnet" = "devnet"): Promise<LiveMarket[]> {
   const c = client(network);
   const timeout = new Promise<never>((_, rej) => setTimeout(() => rej(new Error("pm-AMM markets did not load in 2.5 s.")), MARKETS_TIMEOUT_MS));

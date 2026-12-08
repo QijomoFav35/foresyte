@@ -12,7 +12,7 @@ import { randomBytes } from "node:crypto";
 import type express from "express";
 import { runPerpCheck, scanWallet } from "../src/lib/perpCheck.ts";
 import { buildSplGuardTransactions, latestBlockhash } from "../src/lib/splGuard.ts";
-import { buildSwapTransaction, listOpenMarkets, PM_AMM_PROGRAM_ID, quoteProposedHedge } from "../src/lib/pmAmmHedge.ts";
+import { buildSwapTransaction, fetchFeaturedMarkets, listOpenMarkets, PM_AMM_PROGRAM_ID, quoteProposedHedge } from "../src/lib/pmAmmHedge.ts";
 import type { Side } from "../src/lib/perpRisk.ts";
 import type { Watch } from "./store.ts";
 
@@ -85,7 +85,11 @@ export function perpRoutes(app: express.Express, freeLimit: Mw, deps: { getWatch
   });
 
   app.get("/api/pm-amm/markets", freeLimit, async (_req, res) => {
-    try { res.json({ programId: PM_AMM_PROGRAM_ID, network: "devnet", markets: (await listOpenMarkets("devnet")).slice(0, 200) }); }
+    try {
+      const [featured, rest] = await Promise.all([fetchFeaturedMarkets("devnet").catch(() => []), listOpenMarkets("devnet").catch(() => [])]);
+      const seen = new Set(featured.map((x) => x.pubkey));
+      res.json({ programId: PM_AMM_PROGRAM_ID, network: "devnet", markets: [...featured, ...rest.filter((x) => !seen.has(x.pubkey))].slice(0, 200) });
+    }
     catch (e) { res.json({ programId: PM_AMM_PROGRAM_ID, network: "devnet", markets: [], note: e instanceof Error ? e.message : "unavailable" }); }
   });
 
