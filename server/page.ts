@@ -798,8 +798,11 @@ async function ensureWallet() {
   if (wallet) return wallet;
   if (!window.FsWallet) throw new Error("Wallet script is still loading, try again");
   wallet = await window.FsWallet.connect();
-  const b = $("wallet"); b.classList.add("on"); b.querySelector("span").textContent = wallet.name + " " + wallet.publicKey.slice(0, 4) + "…" + wallet.publicKey.slice(-4);
+  showWallet();
   return wallet;
+}
+function showWallet() {
+  const b = $("wallet"); b.classList.add("on"); b.querySelector("span").textContent = wallet.name + " " + wallet.publicKey.slice(0, 4) + "…" + wallet.publicKey.slice(-4);
 }
 
 function inspector(g) {
@@ -893,10 +896,21 @@ async function runWallet(addr) {
   log.scrollTop = log.scrollHeight;
 }
 
+// Connecting only connects. Scanning is a separate choice the person makes.
+function offerScan() {
+  const el = add("bot", "<p>" + esc(wallet.name) + " connected: <code>" + esc(wallet.publicKey.slice(0, 4) + "…" + wallet.publicKey.slice(-4)) + '</code></p><div class="acts"><button class="pill ghost small" type="button" data-scanme>Scan my Jupiter positions</button></div>');
+  el.querySelector("[data-scanme]").addEventListener("click", (e) => { e.currentTarget.disabled = true; add("me", "Scan my Jupiter positions"); runWallet(wallet.publicKey); });
+}
 $("wallet").addEventListener("click", async () => {
-  try { const w = await ensureWallet(); add("me", "Scan my wallet"); runWallet(w.publicKey); }
+  try { await ensureWallet(); offerScan(); }
   catch (err) { add("bot", '<p class="err">' + esc(err.message) + "</p>"); }
 });
+// After a reload, quietly restore a wallet that already trusts this site
+addEventListener("load", () => setTimeout(async () => {
+  if (wallet || !window.FsWallet?.reconnect) return;
+  const w = await window.FsWallet.reconnect();
+  if (w) { wallet = w; showWallet(); }
+}, 300));
 document.querySelectorAll("[data-send]").forEach((b) => b.addEventListener("click", () => { $("q").value = b.dataset.send; $("check").requestSubmit(); }));
 
 document.querySelectorAll("[data-fill]").forEach((b) => b.addEventListener("click", () => {

@@ -24,6 +24,19 @@ async function connect(): Promise<{ name: string; publicKey: string }> {
   return { name: current.name, publicKey: pk };
 }
 
+// Silent reconnect after a page reload: the wallet only answers if it already trusts this site, so no popup.
+async function reconnect(): Promise<{ name: string; publicKey: string } | null> {
+  const found = pick();
+  if (!found) return null;
+  try {
+    await (found.p as any).connect({ onlyIfTrusted: true });
+    const pk = found.p.publicKey?.toString();
+    if (!pk) return null;
+    current = found;
+    return { name: found.name, publicKey: pk };
+  } catch { return null; }
+}
+
 async function signAndSend(txBase64: string, rpc: string): Promise<string> {
   if (!current) await connect();
   const tx = Transaction.from(Buffer.from(txBase64, "base64"));
@@ -37,4 +50,4 @@ async function signAndSend(txBase64: string, rpc: string): Promise<string> {
   return new Connection(rpc, "confirmed").sendRawTransaction(signed.serialize());
 }
 
-(window as any).FsWallet = { connect, signAndSend, available: () => pick()?.name ?? null };
+(window as any).FsWallet = { connect, reconnect, signAndSend, available: () => pick()?.name ?? null };
