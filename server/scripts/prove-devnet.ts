@@ -29,12 +29,15 @@ if (!existsSync(keyPath) || !existsSync(mintPath)) {
 const owner = web3.Keypair.fromSecretKey(Uint8Array.from(JSON.parse(readFileSync(keyPath, "utf8"))));
 const mint = new web3.PublicKey(readFileSync(mintPath, "utf8").trim());
 const tx = (sig: string) => `https://explorer.solana.com/tx/${sig}?cluster=devnet`;
-const receipts: { step: string; result: string; signature: string | null; explorer: string | null; bytes?: number }[] = [];
+const receipts: { step: string; result: string; signature: string | null; explorer: string | null; bytes?: number; computeUnits?: number }[] = [];
+const cuOf = new Map<string, number>();
 let failed = 0;
 
 function pass(step: string, result: string, signature: string | null, bytes?: number) {
-  receipts.push({ step, result, signature, explorer: signature ? tx(signature) : null, bytes });
-  console.log(`PASS  ${step}\n      ${result}${signature ? `\n      ${tx(signature)}` : ""}`);
+  const computeUnits = signature ? cuOf.get(signature) : undefined;
+  receipts.push({ step, result, signature, explorer: signature ? tx(signature) : null, bytes, computeUnits });
+  const size = [bytes ? `${bytes} / 1232 bytes` : "", computeUnits ? `${computeUnits.toLocaleString("en-US")} CU` : ""].filter(Boolean).join(", ");
+  console.log(`PASS  ${step}\n      ${result}${size ? ` (${size})` : ""}${signature ? `\n      ${tx(signature)}` : ""}`);
 }
 function fail(step: string, why: string) {
   failed++;
@@ -55,7 +58,10 @@ async function sendSigned(base64: string, signers: any[]): Promise<string> {
 async function programRan(sig: string, programId: string): Promise<boolean> {
   for (let i = 0; i < 5; i++) {
     const t = await conn.getTransaction(sig, { commitment: "confirmed", maxSupportedTransactionVersion: 0 });
-    if (t) return (t.meta?.logMessages ?? []).some((l: string) => l.includes(programId)) && !t.meta?.err;
+    if (t) {
+      if (typeof t.meta?.computeUnitsConsumed === "number") cuOf.set(sig, t.meta.computeUnitsConsumed);
+      return (t.meta?.logMessages ?? []).some((l: string) => l.includes(programId)) && !t.meta?.err;
+    }
     await new Promise((r) => setTimeout(r, 1500));
   }
   return false;
@@ -93,12 +99,14 @@ const pull = () => {
 // 2. Delegate pulls 1 test USDC: allowed
 try {
   const sig = await pull();
+  await programRan(sig, TOKEN_PROGRAM_ID);
   pass("2. Delegate pulls 1 test USDC", "allowed, inside the cap", sig);
 } catch (e: any) { fail("2. Delegate pull", e.message); }
 
 // 3. Revoke
 try {
   const sig = await sendSigned(guard.revoke.txBase64, [owner]);
+  await programRan(sig, TOKEN_PROGRAM_ID);
   const acct = await spl.getAccount(conn, ownerAta);
   if (acct.delegate) throw new Error(`delegate still set: ${acct.delegate.toBase58()}`);
   pass("3. SPL Revoke (opcode 5), kill switch", "delegate removed on chain", sig, guard.revoke.wireSizeBytes);

@@ -525,7 +525,7 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
 <section id="proof" class="p5">
   <h2>Log</h2>
   <div class="stats">
-    <div><b class="num">91</b><span>unit tests</span></div>
+    <div><b class="num">115</b><span>tests</span></div>
     <div><b class="num" id="paid-count">0</b><span>paid scans</span></div>
     <div><b class="num" id="wallet-count">0</b><span>different wallets</span></div>
     <div><b class="num">0</b><span>keys held</span></div>

@@ -2,7 +2,7 @@
 
 Know if a trade is a trap before you place it.
 
-Live: **[foresyte.onrender.com](https://foresyte.onrender.com)** · Solana Perps & Prediction Markets Hackathon entry (Main Track + Best use of the pm-AMM by PREDICT) · 93 unit tests
+Live: **[foresyte.onrender.com](https://foresyte.onrender.com)** · Solana Perps & Prediction Markets Hackathon entry (Main Track + Best use of the pm-AMM by PREDICT) · 115 tests (unit, property, route and MCP)
 
 Foresyte is a pre-trade firewall for Solana perps on Jupiter and for Polymarket. Type `SOL 15x long $500`, paste a Solana wallet, or paste a Polymarket link. Foresyte reads live data and answers ALLOW, CAUTION or TRAP, with the dollar fix. A trader can then sign a non-custodial SPL margin guard or a Predict pm-AMM hedge from Solflare or Phantom, and an agent can watch the wallet and get an ALERT before liquidation creeps in.
 
@@ -60,7 +60,7 @@ Judges: only the first table is new work.
 
 **Built before (PayBox × MoonPay hackathon, Nov 2026)**
 
-The Polymarket trap check, the $0.10 deep scan over x402, the request codes, the paid-scan log and the six PayBox tools listed further down. 61 of the 93 tests cover this part.
+The Polymarket trap check, the $0.10 deep scan over x402, the request codes, the paid-scan log and the six PayBox tools listed further down. 61 of the 115 tests cover this part.
 
 ## What works today and what is not claimed
 
@@ -82,7 +82,7 @@ The firewall reads Jupiter Perps on Solana Mainnet. The guard is one SPL Token i
 
 ```
 pnpm install && (cd server && npm install)
-node --test test/*.test.ts          # 93 tests
+node --test test/*.test.ts          # 115 tests: unit, property (thousands of random trades), route integration, MCP smoke (run pnpm build first)
 cd server && npm run prove          # 5 on-chain steps on Devnet (needs the operator wallet from scripts/devnet-hedge-market.ts)
 cd server && npx tsx scripts/verify-all.ts https://foresyte.onrender.com
 ```
@@ -94,6 +94,18 @@ Free perp check from the command line:
 ```
 curl "https://foresyte.onrender.com/api/perp-check?asset=SOL&side=LONG&collateral=500&leverage=15"
 ```
+
+## Tests
+
+| Layer | File | What it proves |
+| :--- | :--- | :--- |
+| Unit | `test/perp.test.ts`, `test/solana.test.ts` | Liquidation creep, the price guard, strike parsing, ATA and SPL instruction bytes against `@solana/spl-token`, pm-AMM quotes against `@pm-amm/sdk/math` |
+| Property | `test/perp.property.test.ts` | Seeded random runs, 500 to 3,000 cases each: liquidation never crosses entry, the safe top-up always clears 1.5x the swing after 72h, the safe leverage cap is never a TRAP, more leverage never gets a safer verdict, the guard passes only when fresh and in line, every u64 cap round-trips, pm-AMM payouts never beat $1 per share after the fee |
+| Route integration | `test/server.perp.test.ts` | The real Express routes with Jupiter, Binance, Coinbase and Polymarket faked: TRAP and ALLOW verdicts, fail-closed when Binance refuses or venues disagree, refusals before the x402 paywall, the wallet scan, the watchlist webhook, and refused private webhooks |
+| MCP | `test/mcp.smoke.test.ts` | The built plugin answers `tools/list` over stdio in MCP 2026-07-28 with the four perp tools, and refuses an unsupported asset by schema |
+| On chain | `server/scripts/prove-devnet.ts` | The five Devnet receipts above, with bytes and compute units |
+
+The property tests found a real bug on their first run: when fees and borrow passed the maintenance margin before 72 hours, the liquidation price landed on the wrong side of entry and the distance read as "7.9% away" for a position that would already be liquidated. The liquidation price is now clamped at entry, with a regression test.
 
 ## How the perp check decides
 
@@ -117,7 +129,7 @@ The safe top-up is the USDC that brings the 72h distance to 1.5 times the range.
 | Every paid Full Audit, with its onchain payment (Solscan or BaseScan) | the **Log** on the site, or [`/api/proof`](https://foresyte.onrender.com/api/proof) |
 | The paywall answers with a real x402 challenge (Solana first, Base second, 0.10 USDC) | `curl -i "https://foresyte.onrender.com/api/deep-scan?market=<polymarket link>"` |
 | No charge when a scan can't run: the server returns an error and the payment is never settled | [`server/index.ts`](server/index.ts), the guard before the paywall and the paid handler |
-| The trap math, on saved order books and rules | `pnpm unit` (93 tests, 61 for this part) |
+| The trap math, on saved order books and rules | `pnpm unit` (115 tests, 61 for this part) |
 
 ## The two traps
 

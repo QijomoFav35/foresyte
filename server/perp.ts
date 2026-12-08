@@ -214,7 +214,6 @@ export async function perpAuditHandler(
     res.json({
       decision,
       allowTrade: decision === "ALLOW",
-      headline: check.headline,
       ladder: [0, 24, 72].map((h) => ({
         hours: h,
         liqPrice: h === 0 ? a.liqPrice.now : h === 24 ? a.liqPrice.h24 : a.liqPrice.h72,
