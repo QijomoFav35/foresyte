@@ -339,7 +339,7 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
 .hedge h4{font:700 12px/1 Montserrat,sans-serif;letter-spacing:.06em;color:#9db4ff;margin-bottom:8px;text-transform:uppercase}
 .hedge code,.mono{font-family:var(--mono);font-size:12.5px;color:#d6dcea}
 .acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
-.acts input{background:#0d0d10;border:1px solid var(--line-hi);border-radius:999px;color:#fff;font:500 13px/1 var(--mono);padding:10px 14px;min-width:0;flex:1 1 220px}
+.acts select{background:#0d0d10;border:1px solid var(--line-hi);border-radius:999px;color:#fff;font:600 13px/1 Montserrat,sans-serif;padding:10px 14px}.acts input{background:#0d0d10;border:1px solid var(--line-hi);border-radius:999px;color:#fff;font:500 13px/1 var(--mono);padding:10px 14px;min-width:0;flex:1 1 220px}
 .inspect{margin-top:12px}
 .inspect summary{cursor:pointer;font:600 13px/1 Montserrat,sans-serif;color:#9db4ff}
 .inspect pre{margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere;font:500 12px/1.55 var(--mono);color:#c4cbdb;background:#0d0d10;border:1px solid var(--line);border-radius:10px;padding:12px}
@@ -782,7 +782,7 @@ function perpHtml(d) {
       (poly ? '<a href="' + esc(poly.link) + '" target="_blank" rel="noopener">' + esc(poly.question) + "</a><br>$" + esc(poly.stakeUsdc) + " on " + esc(poly.outcome) + " fills at " + Number(poly.fillPrice).toFixed(3) + (poly.slippagePct != null ? " (" + pct(poly.slippagePct, 1) + " slippage)" : "") + ", pays " + poly.payoutMultiple.toFixed(2) + "x if hit" + (poly.filled ? "" : ". The book can't take the whole amount")
         : "No liquid Polymarket price-barrier market matches this level right now, so none is shown") + "</div>" +
     '<div class="hedge"><h4>SPL margin guard</h4>Let your own keeper or agent wallet move up to <b>$' + Math.max(top, 10) + "</b> USDC, nothing more. Revoke any time, on-chain." +
-      '<div class="acts"><input data-delegate placeholder="Keeper or agent wallet (delegate)" aria-label="Delegate wallet"><button class="pill blue small" type="button" data-guard="' + Math.max(top, 10) + '">Sign SPL margin guard</button><button class="pill ghost small" type="button" data-revoke>1-tap SPL Revoke</button></div><div data-guardout></div></div>' +
+      '<div class="acts"><select data-net aria-label="Network"><option value="mainnet">Mainnet USDC</option><option value="devnet">Devnet test USDC</option></select><input data-delegate placeholder="Keeper or agent wallet (delegate)" aria-label="Delegate wallet"><button class="pill blue small" type="button" data-guard="' + Math.max(top, 10) + '">Sign SPL margin guard</button><button class="pill ghost small" type="button" data-revoke>1-tap SPL Revoke</button></div><div data-guardout></div></div>' +
     '<div class="acts"><button class="pill ghost small" type="button" data-watch>Arm agent watchlist alert</button></div><div data-watchout></div>' +
     '<p class="meta">Live from ' + esc(d.source.jupiter) + ", price guard: " + esc(d.oracle.reason) + "<br>Checked " + new Date(d.checkedAt).toLocaleTimeString() + ". Not financial advice</p>";
 }
@@ -818,10 +818,11 @@ function wirePerp(el, d) {
     try {
       const w = await ensureWallet();
       const delegate = el.querySelector("[data-delegate]").value.trim();
-      const g = await api("/api/perp-guard-tx", { owner: w.publicKey, delegate, capUsdc: Number(btn.dataset.guard) });
-      out.innerHTML = inspector(g) + '<p class="meta">Approve your wallet prompt to sign</p>';
-      const sig = await window.FsWallet.signAndSend(g.approve.txBase64, MAINNET_RPC);
-      out.innerHTML = inspector(g) + '<p class="meta ok-l">Signed. <a href="https://solscan.io/tx/' + esc(sig) + '" target="_blank" rel="noopener">View on Solscan</a></p>';
+      const net = el.querySelector("[data-net]").value;
+      const g = await api("/api/perp-guard-tx", { owner: w.publicKey, delegate, capUsdc: Number(btn.dataset.guard), network: net });
+      out.innerHTML = inspector(g) + '<p class="meta">Approve your wallet prompt to sign' + (net === "devnet" ? " (set your wallet to Devnet)" : "") + "</p>";
+      const sig = await window.FsWallet.signAndSend(g.approve.txBase64, net === "devnet" ? DEVNET_RPC : MAINNET_RPC);
+      out.innerHTML = inspector(g) + '<p class="meta ok-l">Signed. <a href="https://solscan.io/tx/' + esc(sig) + (net === "devnet" ? "?cluster=devnet" : "") + '" target="_blank" rel="noopener">View on Solscan</a></p>';
     } catch (err) { out.innerHTML += '<p class="err">' + esc(err.message) + "</p>"; }
     btn.disabled = false;
   });
@@ -831,9 +832,10 @@ function wirePerp(el, d) {
     try {
       const w = await ensureWallet();
       const delegate = el.querySelector("[data-delegate]").value.trim() || "11111111111111111111111111111112";
-      const g = await api("/api/perp-guard-tx", { owner: w.publicKey, delegate, capUsdc: 1 });
-      const sig = await window.FsWallet.signAndSend(g.revoke.txBase64, MAINNET_RPC);
-      out.innerHTML = '<p class="meta ok-l">Revoked. <a href="https://solscan.io/tx/' + esc(sig) + '" target="_blank" rel="noopener">View on Solscan</a></p>';
+      const net = el.querySelector("[data-net]").value;
+      const g = await api("/api/perp-guard-tx", { owner: w.publicKey, delegate, capUsdc: 1, network: net });
+      const sig = await window.FsWallet.signAndSend(g.revoke.txBase64, net === "devnet" ? DEVNET_RPC : MAINNET_RPC);
+      out.innerHTML = '<p class="meta ok-l">Revoked. <a href="https://solscan.io/tx/' + esc(sig) + (net === "devnet" ? "?cluster=devnet" : "") + '" target="_blank" rel="noopener">View on Solscan</a></p>';
     } catch (err) { out.innerHTML = '<p class="err">' + esc(err.message) + "</p>"; }
     btn.disabled = false;
   });

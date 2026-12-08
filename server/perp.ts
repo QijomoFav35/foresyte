@@ -18,6 +18,9 @@ import type { Watch } from "./store.ts";
 
 type Mw = express.RequestHandler;
 
+// Foresyte's Devnet test USDC (made by scripts/devnet-hedge-market.ts). Anyone with Devnet SOL can sign a real guard with it.
+const DEVNET_TEST_USDC = process.env.FORESYTE_DEVNET_MINT || "8z1enUvUAB9snQPbJYDMyWitcotdyCnyFQ2Y5j5c3nMV";
+
 class BadInput extends Error {}
 
 export function parsePerpQuery(q: Record<string, unknown>) {
@@ -52,6 +55,40 @@ function safeWebhook(url: unknown): string | null {
   return u.toString();
 }
 
+// Background checker: every WATCH_INTERVAL_MIN minutes, scan each armed wallet and POST to its webhook when it
+// goes to ALERT (and again every 30 minutes while it stays there). Agents get pinged without polling.
+async function postWebhook(url: string, payload: unknown): Promise<string> {
+  return fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload), signal: AbortSignal.timeout(3000), redirect: "error" })
+    .then((r) => `delivered ${r.status}`).catch((e) => `failed: ${e.message}`);
+}
+
+export function startWatchLoop(deps: { listWatches: () => Promise<Watch[]>; saveWatch: (w: Watch) => Promise<void> }) {
+  const everyMin = Number(process.env.WATCH_INTERVAL_MIN || "5");
+  if (!(everyMin > 0)) return;
+  let running = false;
+  const tick = async () => {
+    if (running) return;
+    running = true;
+    try {
+      const watches = (await deps.listWatches()).filter((w) => w.webhookUrl).slice(0, 50);
+      for (const w of watches) {
+        try {
+          const scan = await scanWallet(w.wallet, w.minBufferPct);
+          const status = scan.alerts > 0 ? "ALERT" : "OK";
+          const last = w.lastAlertAt ? Date.parse(w.lastAlertAt) : 0;
+          const due = status === "ALERT" && (w.lastStatus !== "ALERT" || Date.now() - last > 30 * 60_000);
+          let webhook = w.lastWebhook ?? null;
+          if (due) webhook = await postWebhook(w.webhookUrl!, { status, watchId: w.id, wallet: w.wallet, minBufferPct: w.minBufferPct, positions: scan.count, alerts: scan.rows.filter((r) => r.alert), checkedAt: scan.checkedAt, source: "foresyte-watch-loop" });
+          await deps.saveWatch({ ...w, lastStatus: status, lastCheckedAt: scan.checkedAt, ...(due ? { lastAlertAt: scan.checkedAt, lastWebhook: webhook } : {}) });
+          if (due) console.log(`[watch] ${w.id} ALERT -> ${webhook}`);
+        } catch (e) { console.error(`[watch] ${w.id}`, e instanceof Error ? e.message : e); }
+      }
+    } finally { running = false; }
+  };
+  setInterval(() => void tick(), everyMin * 60_000).unref();
+  console.log(`[watch] background checker every ${everyMin} min`);
+}
+
 export function perpRoutes(app: express.Express, freeLimit: Mw, deps: { getWatch: (id: string) => Promise<Watch | null>; saveWatch: (w: Watch) => Promise<void>; publicUrl: string; price: string }) {
   app.get("/api/perp-check", freeLimit, async (req, res) => {
     try { res.json(await runPerpCheck(parsePerpQuery(req.query))); } catch (e) { fail(res, e); }
@@ -70,7 +107,8 @@ export function perpRoutes(app: express.Express, freeLimit: Mw, deps: { getWatch
       if (!SOL_ADDR.test(String(b.owner ?? ""))) throw new BadInput("owner must be a Solana wallet address.");
       if (!SOL_ADDR.test(String(b.delegate ?? ""))) throw new BadInput("delegate must be a Solana wallet address (your keeper or agent wallet).");
       const recentBlockhash = await latestBlockhash(network);
-      res.json(buildSplGuardTransactions({ owner: b.owner, delegate: b.delegate, capUsdc: Number(b.capUsdc), network, recentBlockhash }));
+      const mint = network === "devnet" ? DEVNET_TEST_USDC : undefined;
+      res.json(buildSplGuardTransactions({ owner: b.owner, delegate: b.delegate, capUsdc: Number(b.capUsdc), network, recentBlockhash, mint }));
     } catch (e) { fail(res, e); }
   });
 
@@ -112,7 +150,7 @@ export function perpRoutes(app: express.Express, freeLimit: Mw, deps: { getWatch
       if (!(minBufferPct > 0 && minBufferPct <= 50)) throw new BadInput("minBufferPct must be between 0 and 50.");
       const w: Watch = { id: "w_" + randomBytes(9).toString("base64url"), wallet: b.wallet, minBufferPct, webhookUrl: safeWebhook(b.webhookUrl), createdAt: new Date().toISOString() };
       await deps.saveWatch(w);
-      res.status(201).json({ ...w, checkUrl: `${deps.publicUrl}/api/watch/${w.id}/check`, note: "Poll checkUrl from your agent or cron. Each check reads live Jupiter Perps positions and POSTs to webhookUrl when a position alerts." });
+      res.status(201).json({ ...w, checkUrl: `${deps.publicUrl}/api/watch/${w.id}/check`, note: w.webhookUrl ? `Foresyte checks this wallet every ${process.env.WATCH_INTERVAL_MIN || "5"} minutes and POSTs to webhookUrl on ALERT. You can also poll checkUrl.` : "Poll checkUrl from your agent or cron, or add a webhookUrl and Foresyte pings it on ALERT." });
     } catch (e) { fail(res, e); }
   });
 

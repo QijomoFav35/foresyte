@@ -109,8 +109,25 @@ export function buildSplGuardTransactions(args: {
     data: Buffer.from(encodeRevoke()),
   });
 
+  // Create the owner's token account if it does not exist yet (ATA program, CreateIdempotent = 1), so a wallet
+  // that never held this USDC can still sign the guard. A no-op when the account already exists.
+  const createAtaIx = new web3.TransactionInstruction({
+    programId: new web3.PublicKey(ATA_PROGRAM_ID),
+    keys: [
+      { pubkey: ownerPk, isSigner: true, isWritable: true },
+      { pubkey: ataPk, isSigner: false, isWritable: true },
+      { pubkey: ownerPk, isSigner: false, isWritable: false },
+      { pubkey: mintPk, isSigner: false, isWritable: false },
+      { pubkey: web3.SystemProgram.programId, isSigner: false, isWritable: false },
+      { pubkey: tokenProgram, isSigner: false, isWritable: false },
+    ],
+    data: Buffer.from([1]),
+  });
+
   const pack = (kind: GuardTx["kind"], ix: any): GuardTx => {
-    const tx = new web3.Transaction({ feePayer: ownerPk, recentBlockhash: args.recentBlockhash }).add(ix);
+    const tx = new web3.Transaction({ feePayer: ownerPk, recentBlockhash: args.recentBlockhash });
+    if (kind === "approveChecked") tx.add(createAtaIx);
+    tx.add(ix);
     const wire = tx.serialize({ requireAllSignatures: false, verifySignatures: false });
     return {
       kind,

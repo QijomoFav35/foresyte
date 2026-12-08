@@ -14,8 +14,8 @@ import { ExactEvmScheme } from "@x402/evm/exact/server";
 import { HTTPFacilitatorClient } from "@x402/core/server";
 import { facilitator } from "@payai/facilitator";
 import { BASE, CHAIN_NAME, FACILITATOR_URL, PAY_TO_BASE, PAY_TO_SOLANA, PORT, PUBLIC_URL, SCAN_PRICE, SOLANA, explorerFor } from "./config.ts";
-import { STORE_KIND, getRequest, getWatch, paidScans, recordPaid, saveRequest, saveWatch } from "./store.ts";
-import { perpRoutes, perpAuditGuard, perpAuditHandler } from "./perp.ts";
+import { STORE_KIND, getRequest, getWatch, listWatches, paidScans, recordPaid, saveRequest, saveWatch } from "./store.ts";
+import { perpRoutes, perpAuditGuard, perpAuditHandler, startWatchLoop } from "./perp.ts";
 import { UserError, fullScan, parseRequest, quickCheck } from "./scan.ts";
 import { agentPrompt, normalizeCode, type ScanRequest } from "../src/lib/codes.ts";
 import { landingPage } from "./page.ts";
@@ -172,6 +172,7 @@ app.get("/api/proof", async (_req, res) => {
 });
 
 perpRoutes(app, freeLimit, { getWatch, saveWatch, publicUrl: PUBLIC_URL, price: SCAN_PRICE });
+startWatchLoop({ listWatches, saveWatch });
 
 // ─────────────── Guard that runs BEFORE the paywall ───────────────
 // Nobody pays for a scan that can't run: bad codes and bad links are refused here, free.

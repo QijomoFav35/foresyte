@@ -72,12 +72,16 @@ export async function paidScans(): Promise<PaidScan[]> {
 }
 
 // ---- Agent watchlist: a Solana wallet + the buffer floor that should trigger an alert (30 days) ----
-export type Watch = { id: string; wallet: string; minBufferPct: number; webhookUrl: string | null; createdAt: string; lastStatus?: string; lastCheckedAt?: string };
+export type Watch = { id: string; wallet: string; minBufferPct: number; webhookUrl: string | null; createdAt: string; lastStatus?: string; lastCheckedAt?: string; lastAlertAt?: string; lastWebhook?: string | null };
 const memWatch = new Map<string, Watch>();
 const WATCH_TTL_S = 30 * DAY_S;
 
 export async function saveWatch(w: Watch): Promise<void> {
-  if (STORE_KIND === "upstash") { await redis(["SET", `foresyte:watch:${w.id}`, JSON.stringify(w), "EX", WATCH_TTL_S]); return; }
+  if (STORE_KIND === "upstash") {
+    await redis(["SET", `foresyte:watch:${w.id}`, JSON.stringify(w), "EX", WATCH_TTL_S]);
+    await redis(["SADD", "foresyte:watches", w.id]);
+    return;
+  }
   memWatch.set(w.id, w);
   if (memWatch.size > 20_000) memWatch.delete(memWatch.keys().next().value!);
 }
@@ -88,4 +92,18 @@ export async function getWatch(id: string): Promise<Watch | null> {
     try { return typeof raw === "string" ? (JSON.parse(raw) as Watch) : null; } catch { return null; }
   }
   return memWatch.get(id) ?? null;
+}
+
+// Every armed watch, for the background checker. Expired ids are dropped from the set as they are found.
+export async function listWatches(): Promise<Watch[]> {
+  if (STORE_KIND === "upstash") {
+    const ids = (await redis(["SMEMBERS", "foresyte:watches"]).catch(() => [])) as string[];
+    const out: Watch[] = [];
+    for (const id of (ids ?? []).slice(0, 200)) {
+      const w = await getWatch(id);
+      if (w) out.push(w); else await redis(["SREM", "foresyte:watches", id]).catch(() => {});
+    }
+    return out;
+  }
+  return [...memWatch.values()];
 }
