@@ -846,7 +846,7 @@ function wirePerp(el, d) {
     try {
       const m = await api("/api/pm-amm/markets");
       if (!m.markets.length) { out.innerHTML = '<p class="meta">' + esc(m.note || "No open pm-AMM markets on Devnet right now") + "</p>"; return; }
-      const mine = (x) => (new RegExp("\\b" + a.asset + "\\b", "i").test(x.name) ? 2 : 0) + (/below|above/i.test(x.name) ? 1 : 0);
+      const mine = (x) => (String(x.name).toUpperCase().includes(a.asset) ? 2 : 0) + (/below|above/i.test(x.name) ? 1 : 0);
       m.markets.sort((x, y) => mine(y) - mine(x) || y.endTs - x.endTs);
       out.innerHTML = '<div class="acts">' + m.markets.slice(0, 6).map((x) => '<button class="pill ghost small" type="button" data-mk="' + esc(x.pubkey) + '">' + esc(x.name) + " &middot; YES " + pct(x.priceYes, 0) + "</button>").join("") + '</div><p class="meta">Tap one to buy $5 YES on Devnet with your wallet</p>';
       out.querySelectorAll("[data-mk]").forEach((b) => b.addEventListener("click", async () => {
