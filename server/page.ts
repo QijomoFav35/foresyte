@@ -3,6 +3,14 @@
 // free vs paid, comparison, agents, live proof, objections as an FAQ, dated sources, one closing line.
 
 import { faviconDataUri, seal } from "./brand.ts";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+// The wallet script is cached for a week, so its URL carries a hash of its contents: a new build gets a new URL.
+const WALLET_JS_VERSION = (() => {
+  try { return createHash("sha256").update(readFileSync(new URL("./public/wallet.js", import.meta.url))).digest("hex").slice(0, 10); }
+  catch { return String(Date.now()); }
+})();
 
 // Arrows drawn as SVG: text arrows like ↗ turn into colour emoji on iPhone Safari
 const ARROW_OUT = '<svg class="ic" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 8.5l5-5M4.5 3.5h4v4"/></svg>';
@@ -27,7 +35,7 @@ export function landingPage(o: { publicUrl: string; price: string; chain: string
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,400;0,500;0,600;0,700;1,500&family=Cormorant+Garamond:wght@600&family=IBM+Plex+Mono:wght@500;600&display=swap" rel="stylesheet">
-<script src="/wallet.js" defer></script>
+<script src="/wallet.js?v=${WALLET_JS_VERSION}" defer></script>
 <style>
 :root{
   --black:#000;--panel:#0b0b0d;--raised:#141418;--line:rgba(255,255,255,.09);--line-hi:rgba(255,255,255,.16);
@@ -324,7 +332,7 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
 }
 
 /* perps (built for the Solana Perps & Prediction Markets hackathon) */
-.wallet-wrap{position:relative}.wallet-menu{position:absolute;right:0;top:calc(100% + 8px);min-width:230px;background:var(--raised);border:1px solid var(--line-hi);border-radius:14px;padding:6px;display:grid;z-index:30;box-shadow:0 12px 32px rgba(0,0,0,.5)}.wallet-menu[hidden]{display:none}.wallet-menu button{all:unset;cursor:pointer;padding:11px 12px;border-radius:10px;font:600 14px/1 Montserrat,sans-serif;color:#fff}.wallet-menu button:hover,.wallet-menu button:focus-visible{background:rgba(255,255,255,.07)}.wallet-menu [data-wout]{color:#ff6b76}.wallet-btn{gap:8px}.wallet-btn b{font-weight:700}.wallet-btn .sm{display:none}@media (max-width:640px){.wallet-btn .lg{display:none}.wallet-btn .sm{display:inline}.wallet-btn{padding:9px 13px}}
+.wallet-wrap{position:relative}.wallet-menu{position:absolute;right:0;top:calc(100% + 8px);min-width:230px;background:var(--raised);border:1px solid var(--line-hi);border-radius:14px;padding:6px;display:grid;z-index:30;box-shadow:0 12px 32px rgba(0,0,0,.5)}.wallet-menu[hidden]{display:none}.wm-h{font:600 12px/1 Montserrat,sans-serif;color:var(--muted);padding:10px 12px 6px}.wallet-menu .wm-row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;box-sizing:border-box}.wallet-menu .wm-row small{font:600 11.5px/1 Montserrat,sans-serif;color:#3ecf8e}.wallet-menu .wm-row small.no{color:var(--muted)}.wallet-menu button{all:unset;cursor:pointer;padding:11px 12px;border-radius:10px;font:600 14px/1 Montserrat,sans-serif;color:#fff}.wallet-menu button:hover,.wallet-menu button:focus-visible{background:rgba(255,255,255,.07)}.wallet-menu [data-wout]{color:#ff6b76}.wallet-menu button.wm-row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;box-sizing:border-box}.wallet-btn{gap:8px}.wallet-btn b{font-weight:700}.wallet-btn .sm{display:none}@media (max-width:640px){.wallet-btn .lg{display:none}.wallet-btn .sm{display:inline}.wallet-btn{padding:9px 13px}}
 .wallet-btn .dot{width:7px;height:7px;border-radius:50%;background:#3ecf8e;display:none}
 .wallet-btn.on .dot{display:inline-block}
 .verdict.ALLOW{color:#3ecf8e}.verdict.CAUTION{color:var(--careful)}.verdict.TRAP{color:var(--trap)}
@@ -362,7 +370,7 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
   <div class="wrap">
     <a class="mark" href="/" aria-label="Foresyte home">${seal(32, "nav")}<span class="word">FORESYTE</span></a>
     <div class="links"><a href="#try">Check a trade</a><a href="#traps">Traps</a><a href="#agents">Agents</a><a href="#proof">Proof</a><a href="#faq">FAQ</a></div>
-    <div class="wallet-wrap"><button class="pill blue small wallet-btn" id="wallet" type="button" aria-haspopup="menu" aria-expanded="false"><i class="dot"></i><span><b class="lg">Connect Solflare / Phantom</b><b class="sm">Connect wallet</b></span></button><div class="wallet-menu" id="wallet-menu" role="menu" hidden><button type="button" role="menuitem" data-wscan>Scan my Jupiter positions</button><button type="button" role="menuitem" data-wcopy>Copy address</button><button type="button" role="menuitem" data-wout>Disconnect</button></div></div>
+    <div class="wallet-wrap"><button class="pill blue small wallet-btn" id="wallet" type="button" aria-haspopup="menu" aria-expanded="false"><i class="dot"></i><span>Connect wallet</span></button><div class="wallet-menu" id="wallet-pick" role="menu" hidden><p class="wm-h">Choose a Solana wallet</p><div id="wallet-list"></div></div><div class="wallet-menu" id="wallet-menu" role="menu" hidden><button type="button" role="menuitem" data-wscan>Scan my Jupiter positions</button><button type="button" role="menuitem" data-wcopy>Copy address</button><button type="button" role="menuitem" data-wout>Disconnect</button></div></div>
   </div>
 </nav>
 
@@ -802,12 +810,11 @@ async function api(path, body) {
   return d;
 }
 
+// Actions that need a signature open the wallet picker when nothing is connected yet.
 async function ensureWallet() {
   if (wallet) return wallet;
-  if (!window.FsWallet) throw new Error("Wallet script is still loading, try again");
-  wallet = await window.FsWallet.connect();
-  showWallet();
-  return wallet;
+  openPicker();
+  throw new Error("Choose a wallet in the menu at the top, then tap again");
 }
 function showWallet() {
   const b = $("wallet"); b.classList.add("on"); b.querySelector("span").textContent = wallet.name + " " + wallet.publicKey.slice(0, 4) + "…" + wallet.publicKey.slice(-4);
@@ -919,29 +926,46 @@ async function runWallet(addr) {
   log.scrollTop = log.scrollHeight;
 }
 
-// Not connected: the button connects. Connected: it opens a menu with Disconnect. Nothing is sent to the chat.
-const menu = $("wallet-menu");
-function setMenu(open) { menu.hidden = !open; $("wallet").setAttribute("aria-expanded", String(open)); }
+// Not connected: the button opens a wallet picker. Connected: it opens a menu with Disconnect. Nothing goes to the chat.
+const menu = $("wallet-menu"), picker = $("wallet-pick");
+function closeMenus() { menu.hidden = true; picker.hidden = true; $("wallet").setAttribute("aria-expanded", "false"); }
+function openPicker() {
+  const list = window.FsWallet?.list ? window.FsWallet.list() : [];
+  $("wallet-list").innerHTML = list.length ? list.map((w) => w.detected
+    ? '<button type="button" role="menuitem" class="wm-row" data-wid="' + esc(w.id) + '"><span>' + esc(w.name) + '</span><small>Detected</small></button>'
+    : '<a role="menuitem" class="wm-row" href="' + esc(w.url) + '" target="_blank" rel="noopener" style="all:unset;cursor:pointer;padding:11px 12px;border-radius:10px;font:600 14px/1 Montserrat,sans-serif;color:#fff;display:flex;justify-content:space-between;box-sizing:border-box;width:100%"><span>' + esc(w.name) + '</span><small class="no">Install</small></a>').join("")
+    : '<p class="wm-h">Wallet script is still loading, try again</p>';
+  $("wallet-list").querySelectorAll("[data-wid]").forEach((b) => b.addEventListener("click", async () => {
+    closeMenus();
+    try { wallet = await window.FsWallet.connect(b.dataset.wid); showWallet(); }
+    catch (err) { add("bot", '<p class="err">' + esc(err.message) + "</p>"); }
+  }));
+  menu.hidden = true; picker.hidden = false; $("wallet").setAttribute("aria-expanded", "true");
+}
 function showDisconnected() {
   const b = $("wallet"); b.classList.remove("on");
-  b.querySelector("span").innerHTML = '<b class="lg">Connect Solflare / Phantom</b><b class="sm">Connect wallet</b>';
+  b.querySelector("span").textContent = "Connect wallet";
 }
-$("wallet").addEventListener("click", async (e) => {
+$("wallet").addEventListener("click", (e) => {
   e.stopPropagation();
-  if (wallet) { setMenu(menu.hidden); return; }
-  try { await ensureWallet(); }
-  catch (err) { add("bot", '<p class="err">' + esc(err.message) + "</p>"); }
+  if (!menu.hidden || !picker.hidden) { closeMenus(); return; }
+  if (wallet) { menu.hidden = false; $("wallet").setAttribute("aria-expanded", "true"); }
+  else openPicker();
 });
 menu.querySelector("[data-wout]").addEventListener("click", async () => {
-  setMenu(false);
-  await window.FsWallet.disconnect();
+  closeMenus();
   wallet = null; showDisconnected();
+  await window.FsWallet.disconnect();
 });
-menu.querySelector("[data-wcopy]").addEventListener("click", (e) => { copy(wallet.publicKey, e.currentTarget); setTimeout(() => setMenu(false), 600); setTimeout(() => { e.currentTarget.textContent = "Copy address"; }, 900); });
-menu.querySelector("[data-wscan]").addEventListener("click", () => { setMenu(false); add("me", "Scan my Jupiter positions"); runWallet(wallet.publicKey); });
-document.addEventListener("click", (e) => { if (!menu.hidden && !e.target.closest(".wallet-wrap")) setMenu(false); });
-document.addEventListener("keydown", (e) => { if (e.key === "Escape") setMenu(false); });
-// After a reload, quietly restore a wallet that already trusts this site
+menu.querySelector("[data-wcopy]").addEventListener("click", (e) => {
+  const btn = e.currentTarget;
+  copy(wallet.publicKey, btn);
+  setTimeout(() => { closeMenus(); btn.textContent = "Copy address"; }, 700);
+});
+menu.querySelector("[data-wscan]").addEventListener("click", () => { closeMenus(); add("me", "Scan my Jupiter positions"); runWallet(wallet.publicKey); });
+document.addEventListener("click", (e) => { if (!e.target.closest(".wallet-wrap")) closeMenus(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMenus(); });
+// After a reload, quietly restore the wallet used last if it already trusts this site
 addEventListener("load", () => setTimeout(async () => {
   if (wallet || !window.FsWallet?.reconnect) return;
   const w = await window.FsWallet.reconnect();
