@@ -31,7 +31,7 @@ test("tools/list includes the four perp tools with object input schemas", { skip
   assert.ok(res.result, JSON.stringify(res.error));
   const tools = res.result.tools as { name: string; inputSchema: { type: string; properties: Record<string, unknown> } }[];
   const names = tools.map((t) => t.name);
-  for (const n of ["perp_trap_check", "perp_wallet_watch", "build_spl_guard", "perp_deep_audit", "trap_check", "deep_scan"]) assert.ok(names.includes(n), n);
+  for (const n of ["perp_trap_check", "perp_wallet_watch", "build_spl_guard", "perp_deep_audit", "pm_amm_hedge", "trap_check", "deep_scan"]) assert.ok(names.includes(n), n);
   const perp = tools.find((t) => t.name === "perp_trap_check")!;
   assert.equal(perp.inputSchema.type, "object");
   for (const k of ["asset", "side", "collateralUsdc", "leverage"]) assert.ok(k in perp.inputSchema.properties, k);
@@ -43,4 +43,9 @@ test("a perp tool call with an unsupported asset is refused by the schema", { sk
   const res = await rpc("tools/call", { name: "perp_trap_check", arguments: { asset: "DOGE", side: "LONG", collateralUsdc: 500, leverage: 10 } });
   const refused = !!res.error || res.result?.isError === true;
   assert.ok(refused, JSON.stringify(res).slice(0, 300));
+});
+
+test("pm_amm_hedge refuses an out-of-range seed by schema", { skip }, async () => {
+  const res = await rpc("tools/call", { name: "pm_amm_hedge", arguments: { action: "quote", seedBps: 50 } });
+  assert.ok(!!res.error || res.result?.isError === true, JSON.stringify(res).slice(0, 300));
 });

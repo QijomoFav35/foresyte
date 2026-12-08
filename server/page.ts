@@ -525,7 +525,7 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
 <section id="proof" class="p5">
   <h2>Log</h2>
   <div class="stats">
-    <div><b class="num">134</b><span>tests</span></div>
+    <div><b class="num">135</b><span>tests</span></div>
     <div><b class="num" id="paid-count">0</b><span>paid scans</span></div>
     <div><b class="num" id="wallet-count">0</b><span>different wallets</span></div>
     <div><b class="num">0</b><span>keys held</span></div>
@@ -557,7 +557,7 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
   <h2>For agents and developers</h2>
   <p class="sub">Most traders won't watch a chart all night. Point your agent at Foresyte and it checks the trade, watches the wallet and hands back a transaction to sign</p>
   <div class="agents-grid">
-    <div class="card"><h3>MCP server</h3><p>Claude, Cursor, PayBox or any MCP client. Tools: perp_trap_check, perp_wallet_watch, build_spl_guard, perp_deep_audit, plus the Polymarket tools</p>
+    <div class="card"><h3>MCP server</h3><p>Claude, Cursor, PayBox or any MCP client. Tools: perp_trap_check, perp_wallet_watch, build_spl_guard, pm_amm_hedge, perp_deep_audit, plus the Polymarket tools</p>
       <div class="copyblock"><pre id="mcp-config">{
   "mcpServers": {
     "foresyte": {

@@ -121,6 +121,43 @@ export function registerPerpTools(server: McpServer) {
   );
 
   server.registerTool(
+    "pm_amm_hedge",
+    {
+      title: "Price, find or build a Predict pm-AMM liquidation hedge",
+      description: "Predict's pm-AMM on Solana (GV1FMGHRYBjQLaghE5fnGuYCuCcpdt3GD5xEX3TwN16y). action quote: price a YES hedge on a market seeded at seedBps, and the full cover that would repay coverUsdc if the level is hit (2% fee included, L_eff = L0 sqrt(T-t)). action markets: list open pm-AMM markets on Devnet, Foresyte's own hedge market first. action build: an unsigned swap transaction for userWallet to buy amountUsdc of YES on market (Devnet), with the YES and NO token accounts created if missing; the user signs it in their wallet. Foresyte never signs or holds funds.",
+      inputSchema: z.object({
+        action: z.enum(["quote", "markets", "build"]),
+        seedBps: z.number().int().min(100).max(9900).optional().describe("quote: seed probability in basis points, e.g. 2320 for 23.2%"),
+        amountUsdc: z.number().positive().max(10_000).optional(),
+        coverUsdc: z.number().positive().max(1_000_000).optional().describe("quote: collateral the hedge should repay"),
+        market: solAddr.optional().describe("build: the pm-AMM market address"),
+        userWallet: solAddr.optional().describe("build: the wallet that will sign"),
+      }).strict(),
+      annotations: { ...RO, idempotentHint: false },
+    },
+    async (i) => {
+      try {
+        if (i.action === "quote") {
+          if (!i.seedBps) return errorResult("quote needs seedBps.");
+          const r = await call(`/api/pm-amm/quote`, { method: "POST", body: JSON.stringify({ initialPriceBps: i.seedBps, amountUsdc: i.amountUsdc ?? 25 }) });
+          if (r.status !== 200) return errorResult(r.body?.error ?? `Foresyte answered HTTP ${r.status}.`);
+          const q = r.body;
+          return okResult(`pm-AMM at ${(i.seedBps / 100).toFixed(1)}%: ${usd(q.amountInUsdc)} buys ${q.sharesOut.toFixed(2)} YES, pays ${q.payoutMultiple.toFixed(2)}x if hit, fee ${usd(q.feeUsdc)}.`, q);
+        }
+        if (i.action === "markets") {
+          const r = await call(`/api/pm-amm/markets`);
+          const ms = (r.body?.markets ?? []) as any[];
+          return okResult(ms.length ? ms.slice(0, 10).map((m) => `${m.featured ? "[Foresyte hedge] " : ""}${m.name}: YES ${(m.priceYes * 100).toFixed(1)}%, market ${m.pubkey}`).join("\n") : (r.body?.note ?? "No open pm-AMM markets on Devnet right now."), { markets: ms.slice(0, 25) });
+        }
+        if (!i.market || !i.userWallet || !i.amountUsdc) return errorResult("build needs market, userWallet and amountUsdc.");
+        const r = await call(`/api/pm-amm/build-swap`, { method: "POST", body: JSON.stringify({ user: i.userWallet, market: i.market, side: "yes", amountUsdc: i.amountUsdc }) });
+        if (r.status !== 200) return errorResult(r.body?.error ?? `Foresyte answered HTTP ${r.status}.`);
+        return okResult(`Unsigned swap: ${usd(i.amountUsdc)} for about ${r.body.quote.sharesOut.toFixed(2)} YES, ${r.body.instructions} instructions, ${r.body.wireSizeBytes}/1232 bytes. Ask the user to sign txBase64 in their wallet on Devnet.`, r.body);
+      } catch (e) { return errorResult(`Couldn't reach the pm-AMM hedge: ${messageOf(e)}`); }
+    },
+  );
+
+  server.registerTool(
     "perp_deep_audit",
     {
       title: "Paid perp firewall verdict over x402",
