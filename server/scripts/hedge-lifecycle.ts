@@ -1,6 +1,6 @@
 // A full liquidation-hedge lifecycle on Predict's pm-AMM (Devnet): price, enter, settle.
 //   npm run lifecycle -- [SOL|BTC|ETH] [LONG|SHORT] [collateral] [leverage] [minutes]
-// Defaults: SOL LONG 500 80 10. High leverage puts the liquidation price close enough to touch in minutes.
+// Defaults: SOL LONG 500 100 15. High leverage puts the liquidation price close enough to touch in minutes.
 //   1. price   live Jupiter read; strike = liquidation price; seed = odds of touching it within the window
 //   2. create  a pm-AMM market for the window, seeded at those odds, funded with test USDC
 //   3. enter   buy $5 of YES
@@ -16,7 +16,7 @@ import { createRequire } from "node:module";
 import { Deadline } from "../../src/lib/http.ts";
 import { fetchJupiterMarket } from "../../src/lib/jupiterPerps.ts";
 import { assessPerpWickRisk, barrierTouchProbability, type Side } from "../../src/lib/perpRisk.ts";
-import { buildSwapTransaction, PM_AMM_PROGRAM_ID, PM_AMM_USDC_DEVNET } from "../../src/lib/pmAmmHedge.ts";
+import { buildSwapTransaction, chainNow, PM_AMM_PROGRAM_ID, PM_AMM_USDC_DEVNET } from "../../src/lib/pmAmmHedge.ts";
 import { decideSettlement, fetchWindowCandles } from "../../src/lib/settle.ts";
 
 const require = createRequire(import.meta.url);
@@ -25,7 +25,7 @@ const spl = require("@solana/spl-token");
 const { PmAmmClient } = require("@pm-amm/sdk");
 const { AnchorProvider } = require("@anchor-lang/core");
 
-const [assetArg = "SOL", sideArg = "LONG", collArg = "500", levArg = "80", minArg = "10"] = process.argv.slice(2);
+const [assetArg = "SOL", sideArg = "LONG", collArg = "500", levArg = "100", minArg = "15"] = process.argv.slice(2);
 const RPC = process.env.SOLANA_DEVNET_RPC_URL || "https://api.devnet.solana.com";
 const conn = new web3.Connection(RPC, "confirmed");
 const keyPath = join(homedir(), ".foresyte-devnet.json");
@@ -71,12 +71,23 @@ save({ market: created.marketPda, name, strike, direction });
 // 3. enter
 const ownerAta = spl.getAssociatedTokenAddressSync(mint, kp.publicKey);
 const before = (await spl.getAccount(conn, ownerAta)).amount as bigint;
-const built = await buildSwapTransaction({ user: kp.publicKey.toBase58(), market: created.marketPda, side: "yes", amountUsdc: 5, network: "devnet", slippageBps: 300 });
-const t = web3.Transaction.from(Buffer.from(built.txBase64, "base64"));
-const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash("confirmed");
-t.recentBlockhash = blockhash; t.sign(kp);
-const swapSig = await conn.sendRawTransaction(t.serialize());
-await conn.confirmTransaction({ signature: swapSig, blockhash, lastValidBlockHeight }, "confirmed");
+// Quote on the chain's clock, a few seconds ahead for the time the transaction takes to land; a short market's
+// liquidity moves fast, so allow 10% and re-quote once if the program still reports slippage.
+let built: any, swapSig = "";
+for (let attempt = 1; attempt <= 2 && !swapSig; attempt++) {
+  built = await buildSwapTransaction({ user: kp.publicKey.toBase58(), market: created.marketPda, side: "yes", amountUsdc: 5, network: "devnet", slippageBps: 1000, nowTs: (await chainNow(conn)) + 5 });
+  const t = web3.Transaction.from(Buffer.from(built.txBase64, "base64"));
+  const { blockhash, lastValidBlockHeight } = await conn.getLatestBlockhash("confirmed");
+  t.recentBlockhash = blockhash; t.sign(kp);
+  try {
+    swapSig = await conn.sendRawTransaction(t.serialize());
+    await conn.confirmTransaction({ signature: swapSig, blockhash, lastValidBlockHeight }, "confirmed");
+  } catch (e: any) {
+    const slipped = JSON.stringify(e?.logs ?? e?.transactionLogs ?? e?.message ?? "").includes("SlippageExceeded");
+    if (!slipped || attempt === 2) throw e;
+    console.log("      slippage on attempt 1, re-quoting on the chain clock");
+  }
+}
 const yesBal = (await spl.getAccount(conn, spl.getAssociatedTokenAddressSync(client.yesMint(market), kp.publicKey))).amount as bigint;
 log("3. Enter", `bought ${(Number(yesBal) / 1e6).toFixed(2)} YES for $5 (quote ${built.quote.sharesOut.toFixed(2)})`, swapSig);
 save({ market: created.marketPda, name, strike, direction });

@@ -172,6 +172,15 @@ export async function listOpenMarkets(network: "devnet" | "mainnet" = "devnet"):
     .filter((x) => !x.resolved && x.endTs > now);
 }
 
+// The chain's clock, which the program uses to rescale liquidity. It can differ from this machine's clock by tens
+// of seconds; in a market lasting minutes that is enough to trip SlippageExceeded.
+export async function chainNow(connection: any): Promise<number> {
+  const slot = await connection.getSlot("confirmed");
+  const t = await connection.getBlockTime(slot);
+  if (typeof t !== "number") throw new Error("no block time");
+  return t;
+}
+
 export async function buildSwapTransaction(args: {
   user: string;
   market: string;
@@ -179,6 +188,7 @@ export async function buildSwapTransaction(args: {
   amountUsdc: number;
   slippageBps?: number;
   network?: "devnet" | "mainnet";
+  nowTs?: number; // quote time; pass the chain's clock for short markets (see chainNow)
 }) {
   const network = args.network ?? "devnet";
   const sdk = pmAmm();
@@ -188,7 +198,7 @@ export async function buildSwapTransaction(args: {
   const market = new web3.PublicKey(args.market);
   const m = await c.fetchMarket(market);
   if (!m) throw new Error("That pm-AMM market was not found.");
-  const now = Math.floor(Date.now() / 1000);
+  const now = args.nowTs ?? (await chainNow(c.connection).catch(() => Math.floor(Date.now() / 1000)));
   const endTs = Number(m.endTs.toString());
   if (m.resolved || endTs <= now) throw new Error("That market is closed.");
   const q = quoteSwap(toNum(m.reserveYes), toNum(m.reserveNo), toNum(m.lZero), endTs, now, args.amountUsdc, args.side, args.slippageBps ?? 100, Number(m.lastAccrualTs.toString()));
