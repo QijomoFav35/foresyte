@@ -1,0 +1,18 @@
+{
+  "at": "2026-12-08T18:16:12.094Z",
+  "network": "devnet",
+  "market": "HkH5w2DT28MYLSGuXm5dZKkQVqmtzuahAvTZVdzmZGfi",
+  "name": "SOL below $59.66 in 15m",
+  "strike": 59.664689765408,
+  "direction": "below",
+  "receipts": [
+    { "step": "1. Price", "detail": "Jupiter SOL $60.0732; a 100x long with $500 liquidates at $59.66; odds of touching it within 15 min: 3.2%, seed 500 bps", "signature": null, "explorer": null },
+    { "step": "2. Create", "detail": "\"SOL below $59.66 in 15m\" market HkH5w2DT28MYLSGuXm5dZKkQVqmtzuahAvTZVdzmZGfi, 2026-12-08T17:59:46.000Z to 2026-12-08T18:12:47.000Z, 100 test USDC liquidity", "signature": "j1kGH198sHcJDurKP4KUXYXtdjMwonGiSr2PxoD16F8M5MF7nJHERSVfJy8Ahr6fcCFWL9ZrTrQDU5XiJsFQm2Y", "explorer": "https://explorer.solana.com/tx/j1kGH198sHcJDurKP4KUXYXtdjMwonGiSr2PxoD16F8M5MF7nJHERSVfJy8Ahr6fcCFWL9ZrTrQDU5XiJsFQm2Y?cluster=devnet" },
+    { "step": "3. Enter", "detail": "bought 45.34 YES for $5 (quote 45.32)", "signature": "2G7hacBKb6hykg6MKbiAGaGryEdnR1sUnD4fZu3XWN9SjxeK1twFGb2QuMt7nUCtC8ah7vZnyCRfUQZm7dAi5Gzk", "explorer": "https://explorer.solana.com/tx/2G7hacBKb6hykg6MKbiAGaGryEdnR1sUnD4fZu3XWN9SjxeK1twFGb2QuMt7nUCtC8ah7vZnyCRfUQZm7dAi5Gzk?cluster=devnet" },
+    { "step": "4. Settle", "detail": "NO: Binance lowest $60.07 over 14 candles, Coinbase lowest $60.02 over 14 candles, strike $59.66; both venues agree", "signature": null, "explorer": null },
+    { "step": "5. Resolve", "detail": "market resolved NO on chain by its authority", "signature": "49SdHq4Qr5ws33zqafT31ZKDTbk3MLPpnkPfwW13dXHxqG6TTcUoBd67phdjc5UKT2vHLuHs47WAvD5MBUrH1FCx", "explorer": "https://explorer.solana.com/tx/49SdHq4Qr5ws33zqafT31ZKDTbk3MLPpnkPfwW13dXHxqG6TTcUoBd67phdjc5UKT2vHLuHs47WAvD5MBUrH1FCx?cluster=devnet" },
+    { "step": "6. Claim winnings", "detail": "claimed; YES lost, so nothing paid for YES", "signature": "4BJVyvnB4gDGmAmNLSJN8tvF8BGRbaLyT72dFaZ2oSoqxSNPCHogvDusRai2MjAz4mxTnu9B7K3cYdeMECwFDr2n", "explorer": "https://explorer.solana.com/tx/4BJVyvnB4gDGmAmNLSJN8tvF8BGRbaLyT72dFaZ2oSoqxSNPCHogvDusRai2MjAz4mxTnu9B7K3cYdeMECwFDr2n?cluster=devnet" },
+    { "step": "7. Claim LP residuals", "detail": "liquidity and fees returned to the operator", "signature": "2w7ZighSfzU8AXWJBve2xx7qZVgNj5ffZqhRxX7Tx6FjDAEuKJjffEoVwkPKbPXfqnBAv2htDYBxsgZ23bMGG37P", "explorer": "https://explorer.solana.com/tx/2w7ZighSfzU8AXWJBve2xx7qZVgNj5ffZqhRxX7Tx6FjDAEuKJjffEoVwkPKbPXfqnBAv2htDYBxsgZ23bMGG37P?cluster=devnet" }
+  ],
+  "decision": { "outcome": "NO", "binance": { "touched": false, "extreme": 60.07, "candles": 14 }, "coinbase": { "touched": false, "extreme": 60.02, "candles": 14 } }
+}

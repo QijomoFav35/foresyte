@@ -184,6 +184,13 @@ export function perpRoutes(app: express.Express, freeLimit: Mw, deps: { getWatch
     try { res.json(JSON.parse(readFileSync(f, "utf8"))); } catch { res.json({ receipts: [] }); }
   });
 
+  // The full hedge lifecycle written by scripts/hedge-lifecycle.ts / settle-market.ts (Devnet, no keys)
+  app.get("/api/lifecycle-devnet", (_req, res) => {
+    const f = new URL("./lifecycle-devnet.json", import.meta.url).pathname;
+    if (!existsSync(f)) return res.json({ receipts: [], note: "Run: cd server && npm run lifecycle" });
+    try { res.json(JSON.parse(readFileSync(f, "utf8"))); } catch { res.json({ receipts: [] }); }
+  });
+
   app.post("/api/pm-amm/quote", freeLimit, (req, res) => {
     try {
       const bps = Number(req.body?.initialPriceBps);

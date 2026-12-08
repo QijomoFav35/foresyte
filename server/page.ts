@@ -525,7 +525,7 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
 <section id="proof" class="p5">
   <h2>Log</h2>
   <div class="stats">
-    <div><b class="num">128</b><span>tests</span></div>
+    <div><b class="num">134</b><span>tests</span></div>
     <div><b class="num" id="paid-count">0</b><span>paid scans</span></div>
     <div><b class="num" id="wallet-count">0</b><span>different wallets</span></div>
     <div><b class="num">0</b><span>keys held</span></div>
@@ -533,6 +533,8 @@ footer .fine{margin-top:28px;padding-top:18px;border-top:1px solid var(--line)}
   <h3 style="margin-top:28px;font-size:20px">Live verdicts</h3>
   <div class="card ledger" id="feed"><p class="empty">Waiting for the first check</p></div>
   <h3 style="margin-top:28px;font-size:20px">On-chain receipts, Solana Devnet</h3>
+  <h3 style="margin-top:28px;font-size:20px">A hedge, start to finish: price, enter, settle</h3>
+  <div class="card ledger" id="lifecycle"><p class="empty">Runs with <code>npm run lifecycle</code></p></div>
   <div class="card ledger" id="receipts"><p class="empty">Receipts appear here after <code>npm run prove</code>: SPL ApproveChecked, a delegate pull, Revoke, the revoked delegate refused, and a pm-AMM hedge swap</p></div>
   <div class="card ledger" id="ledger"><p class="empty">No paid scans yet, each one shows up here with its ${chain} transaction</p></div>
   <h3 style="margin-top:36px;font-size:20px">Built before vs built during the hackathon</h3>
@@ -1027,6 +1029,14 @@ function loadFeed() {
   }).catch(() => {});
 }
 loadFeed(); setInterval(loadFeed, 60_000);
+
+fetch("/api/lifecycle-devnet", { headers: { accept: "application/json" } }).then((r) => r.json()).then((d) => {
+  if (!d.receipts?.length) return;
+  $("lifecycle").innerHTML = d.receipts.map((r) =>
+    '<div class="row"><b>' + esc(r.step) + "</b>" + '<span class="meta-row">' + esc(r.detail) + "</span>" +
+    (r.explorer ? '<a href="' + esc(r.explorer) + '" target="_blank" rel="noopener">View on Solana Explorer (Devnet)&#8202;${ARROW_OUT}</a>' : "") + "</div>").join("") +
+    '<p class="meta" style="margin-top:10px">Market <code>' + esc(d.market) + "</code>, settled " + esc(new Date(d.at).toLocaleString()) + ". Settlement needs Binance and Coinbase candles to agree; if they disagree Foresyte refuses to resolve</p>";
+}).catch(() => {});
 
 fetch("/api/proof-devnet", { headers: { accept: "application/json" } }).then((r) => r.json()).then((d) => {
   if (!d.receipts?.length) return;
