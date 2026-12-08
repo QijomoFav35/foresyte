@@ -76,9 +76,10 @@ export function buildSplGuardTransactions(args: {
   capUsdc: number;
   network?: "mainnet" | "devnet";
   recentBlockhash: string;
+  mint?: string; // override, e.g. a Devnet test USDC for the on-chain proof script
 }): GuardBundle {
   const network = args.network ?? "mainnet";
-  const mint = network === "mainnet" ? USDC_MAINNET : USDC_DEVNET;
+  const mint = args.mint ?? (network === "mainnet" ? USDC_MAINNET : USDC_DEVNET);
   let ownerPk: any, delegatePk: any;
   try { ownerPk = new web3.PublicKey(args.owner); } catch { throw new Error("Owner is not a Solana address."); }
   try { delegatePk = new web3.PublicKey(args.delegate); } catch { throw new Error("Delegate is not a Solana address."); }

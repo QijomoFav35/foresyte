@@ -11,7 +11,9 @@
     "start": "tsx index.ts",
     "dev": "tsx watch index.ts",
     "smoke": "tsx scripts/smoke.ts",
-    "buy": "tsx scripts/buy.ts"
+    "buy": "tsx scripts/buy.ts",
+    "prove": "tsx scripts/prove-devnet.ts",
+    "verify": "tsx scripts/verify-all.ts"
   },
   "dependencies": {
     "@anchor-lang/core": "^1.0.0",
