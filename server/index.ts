@@ -113,6 +113,10 @@ const manifest = () => ({
     watch: { method: "POST", url: `${PUBLIC_URL}/api/watch`, body: { wallet: "<solana wallet>", minBufferPct: 8, webhookUrl: "<optional https url>" }, price: "free" },
     watchCheck: { method: "GET", url: `${PUBLIC_URL}/api/watch/<id>/check`, price: "free" },
     perpAudit: { method: "GET", url: `${PUBLIC_URL}/api/perp-audit?asset=SOL&side=LONG&collateral=500&leverage=15`, price: SCAN_PRICE, payment: "x402" },
+    pmAmmMarkets: { method: "GET", url: `${PUBLIC_URL}/api/pm-amm/markets`, price: "free" },
+    feed: { method: "GET", url: `${PUBLIC_URL}/api/feed`, price: "free" },
+    proofDevnet: { method: "GET", url: `${PUBLIC_URL}/api/proof-devnet`, price: "free" },
+    lifecycleDevnet: { method: "GET", url: `${PUBLIC_URL}/api/lifecycle-devnet`, price: "free" },
   },
   agentInstructions:
     "Solana perps: call /api/perp-check (asset SOL|BTC|ETH, side LONG|SHORT, collateral, leverage) for a free ALLOW / CAUTION / TRAP verdict with the liquidation price now, after 24h and after 72h of borrow, today's swing, the safe top-up and leverage cap, and Polymarket and Predict pm-AMM hedges. Call /api/perp-wallet/<solana wallet> to scan open Jupiter Perps positions. POST /api/perp-guard-tx returns unsigned SPL ApproveChecked + Revoke transactions for the user's wallet to sign. GET /api/pm-amm/markets lists open pm-AMM markets; POST /api/pm-amm/build-swap returns an unsigned hedge swap. POST /api/watch arms a wallet alert with an optional https webhook. Bots that want one paid verdict call /api/perp-audit over x402 ($0.10 USDC on Solana) and read 'decision'. Polymarket: /api/check for a free verdict, /api/deep-scan over x402 for the full audit; show the 'report' field exactly as written. Foresyte never holds keys or funds; every transaction is unsigned.",
